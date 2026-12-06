@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-canvas: #F9F5FA;
+  --bg-surface: #FFFFFF;
+  --bg-surface-subtle: #F3ECF5;
+  --text-primary: #1D0B1D;
+  --text-secondary: #5E5260;
+  --text-muted: #8C7E8F;
+  --brand-primary: #D32A43;
+  --brand-primary-hover: #B82037;
+  --brand-plum: #280B27;
+  --border-hairline: #EAE3EC;
+  color-scheme: light;
+}
+
+.dark {
+  --bg-canvas: #120813;
+  --bg-surface: #1C0E1E;
+  --bg-surface-subtle: #261529;
+  --text-primary: #F7F1F8;
+  --text-secondary: #C4B5C7;
+  --text-muted: #96849A;
+  --brand-primary: #E03A53;
+  --brand-primary-hover: #C92C44;
+  --brand-plum: #EBDDF0;
+  --border-hairline: #331E36;
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    border-color: var(--border-hairline);
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+.defitex-gradient-banner {
+  background: linear-gradient(135deg, #240924 0%, #491032 55%, #8C1637 100%);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

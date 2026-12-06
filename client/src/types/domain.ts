@@ -1,0 +1,139 @@
+export type UserRole = 'ADMIN' | 'RECRUITER' | 'HIRING_MANAGER' | 'VIEWER';
+export type UserStatus = 'ACTIVE' | 'DISABLED';
+
+export interface AuthUser {
+  id: string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+  status: UserStatus;
+  organizationId: string;
+  organizationName: string;
+}
+
+export const CANDIDATE_STAGES = [
+  'APPLIED',
+  'SCREENING',
+  'SHORTLISTED',
+  'INTERVIEW',
+  'TECHNICAL_ROUND',
+  'HR_ROUND',
+  'OFFERED',
+  'HIRED',
+  'REJECTED',
+] as const;
+
+export type CandidateStage = (typeof CANDIDATE_STAGES)[number];
+
+export const STAGE_LABELS: Record<CandidateStage, string> = {
+  APPLIED: 'Applied',
+  SCREENING: 'Screening',
+  SHORTLISTED: 'Shortlisted',
+  INTERVIEW: 'Interview',
+  TECHNICAL_ROUND: 'Technical Round',
+  HR_ROUND: 'HR Round',
+  OFFERED: 'Offered',
+  HIRED: 'Hired',
+  REJECTED: 'Rejected',
+};
+
+export interface Job {
+  _id: string;
+  title: string;
+  department: string;
+  description: string;
+  requiredSkills: string[];
+  experienceMin: number;
+  experienceMax: number;
+  employmentType: 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'INTERNSHIP';
+  location: string;
+  salaryRange: { min: number; max: number; currency: string };
+  hiringManagerId?: { _id: string; fullName: string; email: string } | string | null;
+  status: 'DRAFT' | 'OPEN' | 'ON_HOLD' | 'CLOSED' | 'ARCHIVED';
+  candidateCount?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Candidate {
+  _id: string;
+  fullName: string;
+  email: string;
+  phone?: string;
+  skills: string[];
+  experienceYears: number;
+  currentCompany?: string;
+  currentSalary?: number;
+  expectedSalary?: number;
+  noticePeriodDays: number;
+  availabilityDate?: string;
+  resume?: {
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    uploadedAt: string;
+  };
+  assignedJobId?: { _id: string; title: string; department?: string } | string | null;
+  stage: CandidateStage;
+  stageHistory: Array<{
+    fromStage: CandidateStage | null;
+    toStage: CandidateStage;
+    changedBy?: { _id?: string; fullName?: string; role?: string } | string;
+    reason?: string;
+    approvalId?: string | null;
+    changedAt: string;
+  }>;
+  source: 'MANUAL' | 'CSV_IMPORT' | 'REFERRAL' | 'CAREER_PAGE' | 'AGENCY';
+  recruiterNotes: Array<{
+    note: string;
+    authorId?: { _id?: string; fullName?: string; role?: string } | string;
+    createdAt: string;
+  }>;
+  isArchived: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PendingAction {
+  _id: string;
+  actionType: 'CHANGE_STAGE' | 'UPDATE_CANDIDATE';
+  targetEntityType: 'Candidate';
+  targetEntityId: string;
+  targetLabel: string;
+  requestedBy?: { _id?: string; fullName?: string; email?: string; role?: string } | string;
+  reviewedBy?: { _id?: string; fullName?: string; email?: string } | string | null;
+  reason: string;
+  expectedCurrentState: Record<string, unknown>;
+  proposedChanges: Record<string, unknown>;
+  status: 'PENDING' | 'EXECUTING' | 'APPROVED' | 'REJECTED' | 'EXPIRED' | 'FAILED_CONFLICT';
+  expiresAt: string;
+  reviewedAt?: string;
+  reviewNote?: string;
+  createdAt: string;
+}
+
+export interface StructuredSource {
+  type: 'candidate' | 'job' | 'document' | 'pipeline';
+  recordId: string;
+  label: string;
+  field?: string;
+  value?: string | number | string[];
+  pageNumber?: number | null;
+  chunkId?: string;
+  excerpt?: string;
+  retrievedAt: string;
+}
+
+export interface StructuredAgentResponse {
+  answer: string;
+  sources: StructuredSource[];
+  confidence: 'high' | 'medium' | 'low';
+  insufficientEvidence: boolean;
+}
+
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}

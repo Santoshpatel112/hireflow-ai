@@ -1,0 +1,23 @@
+{
+  "name": "hireflow-ai",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "typecheck": "npm --prefix server run typecheck && npm --prefix client run typecheck",
+    "lint": "npm --prefix server run lint && npm --prefix client run lint",
+    "test": "npm run test:unit && npm run test:integration && npm run test:security && npm run test:ai",
+    "test:unit": "npm --prefix server run test:unit && npm --prefix client test",
+    "test:integration": "npm --prefix server run test:integration",
+    "test:api": "npm --prefix server run test:api",
+    "test:security": "npm --prefix server run test:security",
+    "test:ai": "npm --prefix server run test:ai",
+    "test:e2e": "node scripts/run-e2e.mjs",
+    "test:server": "npm --prefix server test",
+    "test:client": "npm --prefix client test",
+    "test:all": "npm run typecheck && npm run lint && npm run build && npm run test && npm run test:e2e",
+    "seed": "npm --prefix server run seed"
+  }
+}

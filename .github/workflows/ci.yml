@@ -1,0 +1,48 @@
+name: HireFlow AI CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Install client dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: TypeScript checks
+        run: |
+          npm --prefix server run typecheck
+          npm --prefix client run typecheck
+
+      - name: ESLint checks
+        run: |
+          npm --prefix server run lint
+          npm --prefix client run lint
+
+      - name: Backend unit and integration tests
+        working-directory: server
+        run: npm test
+
+      - name: Frontend component tests
+        working-directory: client
+        run: npm test
+
+      - name: Production builds
+        run: |
+          npm --prefix server run build
+          npm --prefix client run build
