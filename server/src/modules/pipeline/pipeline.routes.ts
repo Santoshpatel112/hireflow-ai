@@ -10,7 +10,7 @@ const router = Router();
 
 router.use(authenticate);
 
-router.get('/', getPipelineController);
+router.get('/', requireRole('ADMIN'), getPipelineController);
 router.patch(
   '/candidates/:id/stage',
   requireRole('ADMIN'),

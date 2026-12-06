@@ -285,18 +285,18 @@ describe('HireFlow AI Frontend Unit & Component Suite', () => {
     });
   });
 
-  it('switches capability pills on RegisterPage and validates workspace inputs', async () => {
+  it('switches capability pills on RegisterPage and validates applicant signup inputs', async () => {
     const user = userEvent.setup();
     renderWithProviders(<RegisterPage />, ['/register']);
 
-    expect(screen.getByText('Create your HireFlow AI workspace')).toBeInTheDocument();
+    expect(screen.getByText('Create your HireFlow AI applicant account')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'CSV Data Cleaning' }));
     expect(
       screen.getByText(/Normalize messy candidate spreadsheets in four steps/i),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Create Workspace/i }));
-    expect(await screen.findByText(/Organization name must be at least 2 characters/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Create Account/i }));
+    expect(await screen.findByText(/Full name is required/i)).toBeInTheDocument();
     expect(screen.getByText(/Password must be at least 8 characters/i)).toBeInTheDocument();
   });
 
@@ -423,9 +423,9 @@ describe('HireFlow AI Frontend Unit & Component Suite', () => {
           data: [
             {
               id: 'u2',
-              fullName: 'Arjun Recruiter',
+              fullName: 'Arjun Applicant',
               email: 'arjun@hireflow.test',
-              role: 'RECRUITER',
+              role: 'USER',
               status: 'ACTIVE',
               createdAt: new Date().toISOString(),
             },
@@ -456,6 +456,6 @@ describe('HireFlow AI Frontend Unit & Component Suite', () => {
     expect(await screen.findByText('STAGE_CHANGED')).toBeInTheDocument();
 
     renderWithProviders(<SettingsPage />);
-    expect(await screen.findByText('Arjun Recruiter')).toBeInTheDocument();
+    expect(await screen.findByText('Arjun Applicant')).toBeInTheDocument();
   });
 });

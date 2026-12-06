@@ -12,9 +12,8 @@ import { ApiError } from '@/lib/api';
 import { AuthBrandLayout } from './AuthBrandLayout';
 
 const registerSchema = z.object({
-  organizationName: z.string().trim().min(2, 'Organization name must be at least 2 characters'),
   fullName: z.string().trim().min(2, 'Full name is required'),
-  email: z.string().trim().email('Enter a valid work email'),
+  email: z.string().trim().email('Enter a valid email'),
   password: z
     .string()
     .min(8, 'Password must be at least 8 characters')
@@ -29,7 +28,6 @@ export function RegisterPage() {
   const navigate = useNavigate();
   const [serverError, setServerError] = useState('');
 
-  const orgId = useId();
   const nameId = useId();
   const emailId = useId();
   const passwordId = useId();
@@ -46,8 +44,8 @@ export function RegisterPage() {
     setServerError('');
     try {
       await registerUser(values);
-      toast.success('Workspace created successfully');
-      navigate('/dashboard');
+      toast.success('Applicant account created');
+      navigate('/applicant');
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : 'Unable to register');
     }
@@ -60,7 +58,7 @@ export function RegisterPage() {
           Get Started
         </p>
         <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
-          Create your HireFlow AI workspace
+          Create your HireFlow AI applicant account
         </h2>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
           Already registered?{' '}
@@ -79,21 +77,6 @@ export function RegisterPage() {
         )}
 
         <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
-          <div>
-            <label htmlFor={orgId} className="mb-1.5 block text-xs font-semibold">
-              Organization Name
-            </label>
-            <Input
-              id={orgId}
-              placeholder="Defitex Talent Solutions"
-              aria-invalid={Boolean(errors.organizationName)}
-              {...register('organizationName')}
-            />
-            {errors.organizationName && (
-              <p className="mt-1 text-xs text-[#D32A43]">{errors.organizationName.message}</p>
-            )}
-          </div>
-
           <div>
             <label htmlFor={nameId} className="mb-1.5 block text-xs font-semibold">
               Full Name
@@ -142,7 +125,7 @@ export function RegisterPage() {
           </div>
 
           <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
-            {isSubmitting ? 'Creating workspace...' : 'Create Workspace'}
+            {isSubmitting ? 'Creating account...' : 'Create Account'}
             <ArrowRight className="h-4 w-4" />
           </Button>
         </form>

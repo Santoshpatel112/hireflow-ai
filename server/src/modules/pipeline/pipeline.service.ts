@@ -38,15 +38,7 @@ export async function getPipelineBoard(
 
   let allowedJobIds: mongoose.Types.ObjectId[] | null = null;
 
-  if (auth.role === 'ADMIN') {
-    const hmJobs = await JobModel.find({
-      organizationId: new mongoose.Types.ObjectId(auth.organizationId),
-      hiringManagerId: new mongoose.Types.ObjectId(auth.userId),
-    })
-      .select('_id')
-      .lean();
-    allowedJobIds = hmJobs.map((j) => j._id);
-  } else if (query.hiringManagerId && mongoose.isValidObjectId(query.hiringManagerId)) {
+  if (query.hiringManagerId && mongoose.isValidObjectId(query.hiringManagerId)) {
     const hmJobs = await JobModel.find({
       organizationId: new mongoose.Types.ObjectId(auth.organizationId),
       hiringManagerId: new mongoose.Types.ObjectId(query.hiringManagerId),
@@ -120,20 +112,6 @@ export async function transitionCandidateStage(
 
   if (!candidate) {
     throw new AppError(404, 'NOT_FOUND', 'Candidate not found');
-  }
-
-  if (auth.role === 'ADMIN') {
-    if (!candidate.assignedJobId) {
-      throw new AppError(403, 'PERMISSION_DENIED', 'Candidate is not assigned to your jobs');
-    }
-    const job = await JobModel.findOne({
-      _id: candidate.assignedJobId,
-      organizationId: new mongoose.Types.ObjectId(auth.organizationId),
-      hiringManagerId: new mongoose.Types.ObjectId(auth.userId),
-    }).lean();
-    if (!job) {
-      throw new AppError(403, 'PERMISSION_DENIED', 'Candidate is not assigned to your jobs');
-    }
   }
 
   const fromStage = candidate.stage;

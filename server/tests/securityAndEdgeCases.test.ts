@@ -2,36 +2,24 @@ import request from 'supertest';
 import { createApp } from '../src/app';
 import * as groqConfig from '../src/config/groq';
 import * as embeddingService from '../src/services/embedding/embedding.service';
+import { addUserAndLogin, loginAsAdmin } from './helpers/testAuth';
 
 const app = createApp();
 
 describe('Security, RBAC, Stale-State Conflict & AI Safeguards', () => {
-  it('blocks VIEWER from all mutations across Jobs, Candidates, Pipeline, CSV, Documents, and Approvals', async () => {
-    const reg = await request(app).post('/api/v1/auth/register').send({
-      organizationName: 'Sec Org',
-      fullName: 'Sec Admin',
-      email: 'secadmin@test.io',
-      password: 'Password123',
-    });
-    const adminCookies = reg.headers['set-cookie'] as unknown as string[];
-    const adminCsrf = reg.body.data.csrfToken as string;
+  it('blocks USER (job applicant) from all admin mutations across Jobs, Candidates, Pipeline, CSV, Documents, and Approvals', async () => {
+    // Public registration only creates USER accounts, so administrative accounts are
+    // provisioned directly through the test helper.
+    const admin = await loginAsAdmin(app, 'Sec Org');
+    // An applicant (USER) that belongs to the admin's organization.
+    const applicant = await addUserAndLogin(app, admin.organizationId, 'USER', 'Applicant User');
+    const vCookies = applicant.cookies;
+    const vCsrf = applicant.csrfToken;
 
-    await request(app)
-      .post('/api/v1/users')
-      .set('Cookie', adminCookies)
-      .set('X-CSRF-Token', adminCsrf)
-      .send({
-        fullName: 'Viewer User',
-        email: 'secviewer@test.io',
-        password: 'Password123',
-        role: 'VIEWER',
-      });
-
-    const viewerLogin = await request(app)
-      .post('/api/v1/auth/login')
-      .send({ email: 'secviewer@test.io', password: 'Password123' });
-    const vCookies = viewerLogin.headers['set-cookie'] as unknown as string[];
-    const vCsrf = viewerLogin.body.data.csrfToken as string;
+    const expectDenied = (res: { status: number; body: { code?: string } }) => {
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('PERMISSION_DENIED');
+    };
 
     const jobAttempt = await request(app)
       .post('/api/v1/jobs')
@@ -45,39 +33,70 @@ describe('Security, RBAC, Stale-State Conflict & AI Safeguards', () => {
         experienceMax: 3,
         location: 'Remote',
       });
-    expect(jobAttempt.status).toBe(403);
+    expectDenied(jobAttempt);
 
     const candAttempt = await request(app)
       .post('/api/v1/candidates')
       .set('Cookie', vCookies)
       .set('X-CSRF-Token', vCsrf)
       .send({ fullName: 'Blocked', email: 'blocked@test.io' });
-    expect(candAttempt.status).toBe(403);
+    expectDenied(candAttempt);
+
+    const pipelineAttempt = await request(app)
+      .patch('/api/v1/pipeline/candidates/64b000000000000000000000/stage')
+      .set('Cookie', vCookies)
+      .set('X-CSRF-Token', vCsrf)
+      .send({ toStage: 'SCREENING' });
+    expectDenied(pipelineAttempt);
 
     const csvAttempt = await request(app)
       .post('/api/v1/csv-imports/upload')
       .set('Cookie', vCookies)
       .set('X-CSRF-Token', vCsrf)
       .attach('file', Buffer.from('a,b\n1,2', 'utf8'), 'test.csv');
-    expect(csvAttempt.status).toBe(403);
+    expectDenied(csvAttempt);
 
     const docAttempt = await request(app)
       .post('/api/v1/documents')
       .set('Cookie', vCookies)
       .set('X-CSRF-Token', vCsrf)
       .attach('file', Buffer.from('hello', 'utf8'), 'doc.txt');
-    expect(docAttempt.status).toBe(403);
+    expectDenied(docAttempt);
+
+    const approvalAttempt = await request(app)
+      .post('/api/v1/approvals/64b000000000000000000000/approve')
+      .set('Cookie', vCookies)
+      .set('X-CSRF-Token', vCsrf)
+      .send({});
+    expectDenied(approvalAttempt);
+
+    const usersListAttempt = await request(app)
+      .get('/api/v1/users')
+      .set('Cookie', vCookies);
+    expectDenied(usersListAttempt);
   });
 
   it('rejects stale-state approval with 409 CONFLICT_ERROR when candidate is modified before approval', async () => {
-    const reg = await request(app).post('/api/v1/auth/register').send({
-      organizationName: 'Conflict Org',
-      fullName: 'Admin',
-      email: 'conflict@test.io',
-      password: 'Password123',
-    });
-    const cookies = reg.headers['set-cookie'] as unknown as string[];
-    const csrf = reg.body.data.csrfToken as string;
+    const admin = await loginAsAdmin(app, 'Conflict Org');
+    const cookies = admin.cookies;
+    const csrf = admin.csrfToken;
+
+    // The candidate must be assigned to a job the acting ADMIN owns, since stage
+    // transitions/approvals are scoped to the acting administrator's jobs.
+    const jobRes = await request(app)
+      .post('/api/v1/jobs')
+      .set('Cookie', cookies)
+      .set('X-CSRF-Token', csrf)
+      .send({
+        title: 'Conflict Job',
+        department: 'Engineering',
+        description: 'Job owned by the acting admin for stage transitions.',
+        experienceMin: 1,
+        experienceMax: 5,
+        location: 'Remote',
+        hiringManagerId: admin.userId,
+      });
+    const jobId = jobRes.body.data._id as string;
 
     const candRes = await request(app)
       .post('/api/v1/candidates')
@@ -87,6 +106,7 @@ describe('Security, RBAC, Stale-State Conflict & AI Safeguards', () => {
         fullName: 'Ananya Iyer',
         email: 'ananya@test.io',
         stage: 'APPLIED',
+        assignedJobId: jobId,
       });
     const candidateId = candRes.body.data._id as string;
 
@@ -161,14 +181,9 @@ describe('Security, RBAC, Stale-State Conflict & AI Safeguards', () => {
   });
 
   it('wraps document chunks as untrusted evidence, handles insufficient evidence, and maps Groq 429', async () => {
-    const reg = await request(app).post('/api/v1/auth/register').send({
-      organizationName: 'PromptGuard Org',
-      fullName: 'Admin',
-      email: 'pg@test.io',
-      password: 'Password123',
-    });
-    const cookies = reg.headers['set-cookie'] as unknown as string[];
-    const csrf = reg.body.data.csrfToken as string;
+    const admin = await loginAsAdmin(app, 'PromptGuard Org');
+    const cookies = admin.cookies;
+    const csrf = admin.csrfToken;
 
     jest.spyOn(embeddingService, 'embedBatch').mockResolvedValue([[0.9, 0.1, 0.0]]);
     jest.spyOn(embeddingService, 'embedText').mockResolvedValue([0.9, 0.1, 0.0]);

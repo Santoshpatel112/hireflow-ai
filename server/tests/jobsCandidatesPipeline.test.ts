@@ -1,25 +1,17 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
+import { loginAsAdmin } from './helpers/testAuth';
 
 const app = createApp();
 
-async function setupOrg() {
-  const reg = await request(app).post('/api/v1/auth/register').send({
-    organizationName: 'Defitex Talent Corp',
-    fullName: 'Admin User',
-    email: 'admin@defitex.test',
-    password: 'Password123',
-  });
-  const cookies = reg.headers['set-cookie'] as unknown as string[];
-  const csrf = reg.body.data.csrfToken as string;
-  return { cookies, csrf, user: reg.body.data.user };
-}
-
 describe('Jobs, Candidates, Pipeline & Tenant Isolation', () => {
   it('supports full Job CRUD, Candidate CRUD, duplicate rejection, and stage transitions with history', async () => {
-    const { cookies, csrf } = await setupOrg();
+    // Administrative accounts are provisioned directly (public registration only creates USER).
+    const admin = await loginAsAdmin(app, 'Defitex Talent Corp');
+    const cookies = admin.cookies;
+    const csrf = admin.csrfToken;
 
-    // Create Job
+    // Create Job (owned by this admin so candidate stage transitions are permitted)
     const jobRes = await request(app)
       .post('/api/v1/jobs')
       .set('Cookie', cookies)
@@ -35,6 +27,7 @@ describe('Jobs, Candidates, Pipeline & Tenant Isolation', () => {
         location: 'Bengaluru / Remote',
         salaryRange: { min: 120000, max: 160000, currency: 'USD' },
         status: 'OPEN',
+        hiringManagerId: admin.userId,
       });
 
     expect(jobRes.status).toBe(201);
@@ -99,17 +92,12 @@ describe('Jobs, Candidates, Pipeline & Tenant Isolation', () => {
       true,
     );
 
-    // Second org cannot access first org's candidate (tenant isolation)
-    const org2 = await request(app).post('/api/v1/auth/register').send({
-      organizationName: 'Other Org',
-      fullName: 'Other Admin',
-      email: 'other@org.test',
-      password: 'Password123',
-    });
-    const otherCookies = org2.headers['set-cookie'] as unknown as string[];
+    // Second org cannot access first org's candidate (tenant isolation).
+    // Each loginAsAdmin call provisions a brand-new, separate organization.
+    const otherAdmin = await loginAsAdmin(app, 'Other Org');
     const idorAttempt = await request(app)
       .get(`/api/v1/candidates/${candidateId}`)
-      .set('Cookie', otherCookies);
+      .set('Cookie', otherAdmin.cookies);
     expect(idorAttempt.status).toBe(404);
   });
 });

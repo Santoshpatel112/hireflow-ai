@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
+import { loginAsAdmin } from './helpers/testAuth';
 import * as embeddingService from '../src/services/embedding/embedding.service';
 
 const app = createApp();
@@ -25,14 +26,10 @@ describe('Documents & RAG Retrieval', () => {
   });
 
   it('rejects spoofed PDF files, indexes valid TXT policy, and returns relevant chunks via semantic search', async () => {
-    const reg = await request(app).post('/api/v1/auth/register').send({
-      organizationName: 'RAG Org',
-      fullName: 'Doc Admin',
-      email: 'doc@rag.test',
-      password: 'Password123',
-    });
-    const cookies = reg.headers['set-cookie'] as unknown as string[];
-    const csrf = reg.body.data.csrfToken as string;
+    // Documents are ADMIN-only; provision an ADMIN session directly.
+    const admin = await loginAsAdmin(app, 'RAG Org');
+    const cookies = admin.cookies;
+    const csrf = admin.csrfToken;
 
     // Spoofed PDF rejected
     const fakePdfRes = await request(app)

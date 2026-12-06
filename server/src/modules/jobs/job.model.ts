@@ -24,6 +24,7 @@ export interface IJob extends Document {
   };
   hiringManagerId?: mongoose.Types.ObjectId | null;
   status: JobStatus;
+  closesAt?: Date | null;
   createdBy: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -57,6 +58,7 @@ const jobSchema = new Schema<IJob>(
     },
     hiringManagerId: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     status: { type: String, enum: JOB_STATUSES, required: true, default: 'OPEN', index: true },
+    closesAt: { type: Date, default: null },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   },
   { timestamps: true },

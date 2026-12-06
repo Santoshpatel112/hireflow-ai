@@ -1,19 +1,17 @@
 import request from 'supertest';
 import { createApp } from '../../src/app';
+import { loginAsAdmin } from '../helpers/testAuth';
 import * as embeddingService from '../../src/services/embedding/embedding.service';
 
 const app = createApp();
 
-async function authAdmin(email: string) {
-  const reg = await request(app).post('/api/v1/auth/register').send({
-    organizationName: `Org ${email}`,
-    fullName: 'Admin User',
-    email,
-    password: 'Password123',
-  });
+// Each call provisions a brand-new organization with an ADMIN session
+// (public registration only creates USER, so admin accounts are provisioned directly).
+async function authAdmin(organizationLabel: string) {
+  const admin = await loginAsAdmin(app, `Org ${organizationLabel}`);
   return {
-    cookies: reg.headers['set-cookie'] as unknown as string[],
-    csrf: reg.body.data.csrfToken as string,
+    cookies: admin.cookies,
+    csrf: admin.csrfToken,
   };
 }
 

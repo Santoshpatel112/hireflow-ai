@@ -54,7 +54,7 @@ export function CandidatesPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const canManage = user && ['ADMIN', 'RECRUITER'].includes(user.role);
+  const canManage = user?.role === 'ADMIN';
 
   const [q, setQ] = useState('');
   const urlStage = searchParams.get('stage') ?? '';

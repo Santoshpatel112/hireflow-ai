@@ -28,16 +28,6 @@ function normalizeSkillList(skills: string[]): string[] {
   return result;
 }
 
-async function getAssignedJobIdsForHm(organizationId: string, userId: string): Promise<mongoose.Types.ObjectId[]> {
-  const jobs = await JobModel.find({
-    organizationId: new mongoose.Types.ObjectId(organizationId),
-    hiringManagerId: new mongoose.Types.ObjectId(userId),
-  })
-    .select('_id')
-    .lean();
-  return jobs.map((j) => j._id);
-}
-
 async function validateAssignedJob(
   organizationId: string,
   jobId?: string | null,
@@ -138,24 +128,8 @@ export async function listCandidates(auth: AuthContext, query: ListCandidatesQue
     isArchived: query.archived ?? false,
   };
 
-  if (auth.role === 'ADMIN') {
-    const hmJobIds = await getAssignedJobIdsForHm(auth.organizationId, auth.userId);
-    filter.assignedJobId = { $in: hmJobIds };
-  }
-
   if (query.jobId && mongoose.isValidObjectId(query.jobId)) {
-    const requestedJobId = new mongoose.Types.ObjectId(query.jobId);
-    if (auth.role === 'ADMIN') {
-      const hmJobIds = (filter.assignedJobId as { $in: mongoose.Types.ObjectId[] }).$in;
-      const allowed = hmJobIds.some((id) => id.equals(requestedJobId));
-      if (!allowed) {
-        return {
-          items: [],
-          meta: { page: query.page, limit: query.limit, total: 0, totalPages: 1 },
-        };
-      }
-    }
-    filter.assignedJobId = requestedJobId;
+    filter.assignedJobId = new mongoose.Types.ObjectId(query.jobId);
   }
 
   if (query.stage) {
@@ -236,13 +210,6 @@ export async function getCandidateDetails(auth: AuthContext, candidateId: string
 
   if (!candidate) {
     throw new AppError(404, 'NOT_FOUND', 'Candidate not found');
-  }
-
-  if (auth.role === 'ADMIN') {
-    const job = candidate.assignedJobId as { hiringManagerId?: mongoose.Types.ObjectId } | null;
-    if (!job?.hiringManagerId || job.hiringManagerId.toString() !== auth.userId) {
-      throw new AppError(403, 'PERMISSION_DENIED', 'Candidate is not assigned to your jobs');
-    }
   }
 
   return candidate;
@@ -380,20 +347,6 @@ export async function addCandidateNote(
 
   if (!candidate) {
     throw new AppError(404, 'NOT_FOUND', 'Candidate not found');
-  }
-
-  if (auth.role === 'ADMIN') {
-    if (!candidate.assignedJobId) {
-      throw new AppError(403, 'PERMISSION_DENIED', 'Candidate is not assigned to your jobs');
-    }
-    const job = await JobModel.findOne({
-      _id: candidate.assignedJobId,
-      organizationId: new mongoose.Types.ObjectId(auth.organizationId),
-      hiringManagerId: new mongoose.Types.ObjectId(auth.userId),
-    }).lean();
-    if (!job) {
-      throw new AppError(403, 'PERMISSION_DENIED', 'Candidate is not assigned to your jobs');
-    }
   }
 
   candidate.recruiterNotes.push({

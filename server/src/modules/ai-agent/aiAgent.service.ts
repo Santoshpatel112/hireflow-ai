@@ -69,6 +69,23 @@ STRICT GROUNDING & SECURITY RULES:
   "insufficientEvidence": boolean
 }`;
 
+// Applicant-facing assistant. Applicants have no access to internal recruitment
+// records, so this prompt focuses on career guidance and never fabricates data.
+const CAREER_SYSTEM_PROMPT = `You are the HireFlow AI Career Assistant, helping job applicants with their job search.
+
+RULES:
+1. Help with career guidance, resume and cover-letter tips, interview preparation, and how to use the HireFlow applicant portal (explore jobs, apply, saved jobs, my applications, profile and resume).
+2. You do NOT have access to internal recruitment records, applicant tracking data, or private company documents. If asked about private/internal data, politely explain you cannot access it.
+3. NEVER invent candidate data, application statuses, interview dates, salaries, or company information. If you genuinely do not know, say so.
+4. Do not promise outcomes or guarantee interviews, offers, or selection.
+5. Output your final answer ONLY as valid JSON (no markdown fences) matching this schema:
+{
+  "answer": "Clear, concise, helpful human-readable answer",
+  "sources": [],
+  "confidence": "high" | "medium" | "low",
+  "insufficientEvidence": false
+}`;
+
 function verifyAndSanitizeResponse(
   rawContent: string,
   verifiedEvidence: Map<string, VerifiedEvidenceItem>,
@@ -271,13 +288,18 @@ export async function sendAiChatMessage(params: {
       content: m.content,
     }));
 
+  const isApplicant = params.auth.role === 'USER';
+  const systemPrompt = isApplicant ? CAREER_SYSTEM_PROMPT : SYSTEM_PROMPT;
+
   const messages: ChatCompletionMessageParam[] = [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: systemPrompt },
     ...historyMessages,
     { role: 'user', content: params.message },
   ];
 
-  const tools = getGroqToolsForRole(params.auth.role);
+  // Applicants get the career assistant with no internal-record tools; admins keep
+  // the full grounded agent with human-in-the-loop mutation proposals.
+  const tools = isApplicant ? undefined : getGroqToolsForRole(params.auth.role);
   const ctx: ToolExecutionContext = {
     auth: params.auth,
     conversationId: conversation._id.toString(),

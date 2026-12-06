@@ -8,7 +8,6 @@ interface AuthContextValue {
   isLoading: boolean;
   login: (payload: { email: string; password: string }) => Promise<AuthUser>;
   register: (payload: {
-    organizationName: string;
     fullName: string;
     email: string;
     password: string;
@@ -52,7 +51,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const registerMutation = useMutation({
     mutationFn: async (payload: {
-      organizationName: string;
       fullName: string;
       email: string;
       password: string;

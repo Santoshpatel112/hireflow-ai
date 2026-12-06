@@ -21,7 +21,7 @@ const docUpload = multer({
 });
 
 const router = Router();
-router.use(authenticate);
+router.use(authenticate, requireRole('ADMIN'));
 
 router.get('/', listDocumentsController);
 router.get('/:id', getDocumentController);

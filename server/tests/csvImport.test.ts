@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
+import { loginAsAdmin } from './helpers/testAuth';
 import {
   normalizeEmail,
   normalizeSkills,
@@ -27,14 +28,10 @@ describe('CSV Cleaning & Import Workflow', () => {
   });
 
   it('uploads messy CSV, detects invalid & duplicate rows, imports only valid rows, and exports sanitized report', async () => {
-    const reg = await request(app).post('/api/v1/auth/register').send({
-      organizationName: 'CSV Org',
-      fullName: 'Recruiter One',
-      email: 'recruiter@csv.test',
-      password: 'Password123',
-    });
-    const cookies = reg.headers['set-cookie'] as unknown as string[];
-    const csrf = reg.body.data.csrfToken as string;
+    // CSV imports are ADMIN-only; provision an ADMIN session directly.
+    const admin = await loginAsAdmin(app, 'CSV Org');
+    const cookies = admin.cookies;
+    const csrf = admin.csrfToken;
 
     const uploadRes = await request(app)
       .post('/api/v1/csv-imports/upload')

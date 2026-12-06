@@ -13,7 +13,7 @@ import {
 const router = Router();
 router.use(authenticate);
 
-router.get('/', listApprovalsController);
+router.get('/', requireRole('ADMIN'), listApprovalsController);
 router.post(
   '/:id/approve',
   requireRole('ADMIN'),

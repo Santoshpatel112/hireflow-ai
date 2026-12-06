@@ -1,22 +1,26 @@
 import bcrypt from 'bcryptjs';
-import crypto from 'crypto';
 import jwt, { SignOptions } from 'jsonwebtoken';
 import { env } from '../../config/env';
-import { JwtTokenPayload } from '../../types/auth.types';
+import { JwtTokenPayload, normalizeRole } from '../../types/auth.types';
 import { AppError } from '../../utils/errors';
 import { recordAuditLog } from '../audit-logs/auditLog.service';
 import { UserModel } from '../users/user.model';
 import { LoginInput, RegisterInput } from './auth.validation';
 import { OrganizationModel } from './organization.model';
 
-function slugify(input: string): string {
-  const base = input
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 48);
-  const suffix = crypto.randomBytes(3).toString('hex');
-  return `${base || 'org'}-${suffix}`;
+// Public applicant registrations are placed into a shared platform organization so
+// that every applicant shares the same live job board instead of getting an empty
+// isolated workspace.
+export const DEFAULT_ORG_SLUG = 'defitex-talent';
+const DEFAULT_ORG_NAME = 'Defitex Talent Solutions';
+
+async function getOrCreatePlatformOrganization() {
+  const existing = await OrganizationModel.findOne({ slug: DEFAULT_ORG_SLUG });
+  if (existing) return existing;
+  return OrganizationModel.create({
+    name: DEFAULT_ORG_NAME,
+    slug: DEFAULT_ORG_SLUG,
+  });
 }
 
 export function signAuthToken(payload: JwtTokenPayload): string {
@@ -32,28 +36,18 @@ export async function registerUser(input: RegisterInput, requestId?: string) {
     throw new AppError(409, 'DUPLICATE_RECORD', 'An account with this email already exists');
   }
 
-  const org = await OrganizationModel.create({
-    name: input.organizationName,
-    slug: slugify(input.organizationName),
-  });
-
+  const org = await getOrCreatePlatformOrganization();
   const passwordHash = await bcrypt.hash(input.password, 12);
 
-  let user;
-  try {
-    user = await UserModel.create({
-      organizationId: org._id,
-      fullName: input.fullName,
-      email: input.email,
-      passwordHash,
-      role: 'USER', // Public registration always creates USER accounts, never ADMIN
-      status: 'ACTIVE',
-      lastLoginAt: new Date(),
-    });
-  } catch (err) {
-    await OrganizationModel.deleteOne({ _id: org._id });
-    throw err;
-  }
+  const user = await UserModel.create({
+    organizationId: org._id,
+    fullName: input.fullName,
+    email: input.email,
+    passwordHash,
+    role: 'USER', // Public registration always creates USER accounts, never ADMIN
+    status: 'ACTIVE',
+    lastLoginAt: new Date(),
+  });
 
   await recordAuditLog({
     organizationId: org._id.toString(),
@@ -61,7 +55,7 @@ export async function registerUser(input: RegisterInput, requestId?: string) {
     action: 'USER_REGISTERED',
     entityType: 'User',
     entityId: user._id.toString(),
-    newState: { email: user.email, role: user.role, organizationName: org.name },
+    newState: { email: user.email, role: user.role },
     requestId,
   });
 
@@ -73,15 +67,22 @@ export async function registerUser(input: RegisterInput, requestId?: string) {
 
   return {
     token,
-    user: {
-      id: user._id.toString(),
-      fullName: user.fullName,
-      email: user.email,
-      role: user.role,
-      status: user.status,
-      organizationId: org._id.toString(),
-      organizationName: org.name,
-    },
+    user: toAuthUser(user, org.name),
+  };
+}
+
+function toAuthUser(
+  user: { _id: { toString(): string }; fullName: string; email: string; role: string; status: string; organizationId: { toString(): string } },
+  organizationName: string,
+) {
+  return {
+    id: user._id.toString(),
+    fullName: user.fullName,
+    email: user.email,
+    role: normalizeRole(user.role),
+    status: user.status,
+    organizationId: user.organizationId.toString(),
+    organizationName,
   };
 }
 
@@ -100,13 +101,17 @@ export async function loginUser(input: LoginInput, requestId?: string) {
     throw new AppError(401, 'AUTHENTICATION_ERROR', 'Invalid email or password');
   }
 
-  user.lastLoginAt = new Date();
-  await user.save();
+  // Update the login timestamp with a targeted write instead of `user.save()`.
+  // `save()` re-runs full Mongoose validation, which fails for legacy accounts whose
+  // role predates the two-role enum (surface symptom: "Database validation failed").
+  await UserModel.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } });
 
   const org = await OrganizationModel.findById(user.organizationId).lean();
   if (!org) {
     throw new AppError(401, 'AUTHENTICATION_ERROR', 'Organization not found');
   }
+
+  const role = normalizeRole(user.role);
 
   await recordAuditLog({
     organizationId: org._id.toString(),
@@ -120,7 +125,7 @@ export async function loginUser(input: LoginInput, requestId?: string) {
   const token = signAuthToken({
     sub: user._id.toString(),
     orgId: org._id.toString(),
-    role: user.role,
+    role,
   });
 
   return {
@@ -129,7 +134,7 @@ export async function loginUser(input: LoginInput, requestId?: string) {
       id: user._id.toString(),
       fullName: user.fullName,
       email: user.email,
-      role: user.role,
+      role,
       status: user.status,
       organizationId: org._id.toString(),
       organizationName: org.name,
@@ -147,7 +152,7 @@ export async function getCurrentUserProfile(userId: string) {
     id: user._id.toString(),
     fullName: user.fullName,
     email: user.email,
-    role: user.role,
+    role: normalizeRole(user.role),
     status: user.status,
     organizationId: user.organizationId.toString(),
     organizationName: org?.name ?? 'Organization',

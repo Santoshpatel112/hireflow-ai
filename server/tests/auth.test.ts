@@ -1,10 +1,12 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
+import { loginAsAdmin } from './helpers/testAuth';
 
 const app = createApp();
 
 describe('Auth & RBAC API', () => {
-  it('registers an organization admin, enforces CSRF, fetches /me, and logs out', async () => {
+  it('registers an applicant (USER), enforces CSRF, fetches /me, and logs out', async () => {
+    // Public registration ALWAYS creates a USER (applicant); it can never create an ADMIN.
     const registerRes = await request(app)
       .post('/api/v1/auth/register')
       .send({
@@ -16,7 +18,7 @@ describe('Auth & RBAC API', () => {
 
     expect(registerRes.status).toBe(201);
     expect(registerRes.body.success).toBe(true);
-    expect(registerRes.body.data.user.role).toBe('ADMIN');
+    expect(registerRes.body.data.user.role).toBe('USER');
     const cookies = registerRes.headers['set-cookie'] as unknown as string[];
     expect(cookies.some((c) => c.startsWith('access_token='))).toBe(true);
     const csrfToken = registerRes.body.data.csrfToken as string;
@@ -26,50 +28,53 @@ describe('Auth & RBAC API', () => {
     expect(meRes.status).toBe(200);
     expect(meRes.body.data.user.email).toBe('priya@acme.io');
 
-    // Create viewer user without CSRF should fail 403
+    // Administrative accounts are provisioned directly (registration cannot create an ADMIN).
+    const admin = await loginAsAdmin(app, 'Acme Talent Admin Org');
+
+    // Create user without CSRF should fail 403
     const noCsrfRes = await request(app)
       .post('/api/v1/users')
-      .set('Cookie', cookies)
+      .set('Cookie', admin.cookies)
       .send({
-        fullName: 'Vikram Viewer',
-        email: 'viewer@acme.io',
+        fullName: 'Vikram User',
+        email: 'vikram@acme.io',
         password: 'Password123',
-        role: 'VIEWER',
+        role: 'USER',
       });
     expect(noCsrfRes.status).toBe(403);
     expect(noCsrfRes.body.code).toBe('CSRF_ERROR');
 
-    // Create viewer user with CSRF succeeds
-    const createViewerRes = await request(app)
+    // Create USER with CSRF succeeds
+    const createUserRes = await request(app)
       .post('/api/v1/users')
-      .set('Cookie', cookies)
-      .set('X-CSRF-Token', csrfToken)
+      .set('Cookie', admin.cookies)
+      .set('X-CSRF-Token', admin.csrfToken)
       .send({
-        fullName: 'Vikram Viewer',
-        email: 'viewer@acme.io',
+        fullName: 'Vikram User',
+        email: 'vikram@acme.io',
         password: 'Password123',
-        role: 'VIEWER',
+        role: 'USER',
       });
-    expect(createViewerRes.status).toBe(201);
+    expect(createUserRes.status).toBe(201);
 
-    // Login as viewer and confirm viewer cannot access admin user list or create users
-    const viewerLogin = await request(app)
+    // Login as the created USER and confirm a USER cannot access admin user management
+    const userLogin = await request(app)
       .post('/api/v1/auth/login')
-      .send({ email: 'viewer@acme.io', password: 'Password123' });
-    expect(viewerLogin.status).toBe(200);
-    const viewerCookies = viewerLogin.headers['set-cookie'] as unknown as string[];
-    const viewerCsrf = viewerLogin.body.data.csrfToken as string;
+      .send({ email: 'vikram@acme.io', password: 'Password123' });
+    expect(userLogin.status).toBe(200);
+    const userCookies = userLogin.headers['set-cookie'] as unknown as string[];
+    const userCsrf = userLogin.body.data.csrfToken as string;
 
     const forbiddenAdminList = await request(app)
       .get('/api/v1/users')
-      .set('Cookie', viewerCookies);
+      .set('Cookie', userCookies);
     expect(forbiddenAdminList.status).toBe(403);
     expect(forbiddenAdminList.body.code).toBe('PERMISSION_DENIED');
 
     const forbiddenCreate = await request(app)
       .post('/api/v1/users')
-      .set('Cookie', viewerCookies)
-      .set('X-CSRF-Token', viewerCsrf)
+      .set('Cookie', userCookies)
+      .set('X-CSRF-Token', userCsrf)
       .send({
         fullName: 'Hack User',
         email: 'hack@acme.io',
@@ -81,8 +86,8 @@ describe('Auth & RBAC API', () => {
     // Logout clears cookie
     const logoutRes = await request(app)
       .post('/api/v1/auth/logout')
-      .set('Cookie', viewerCookies)
-      .set('X-CSRF-Token', viewerCsrf);
+      .set('Cookie', userCookies)
+      .set('X-CSRF-Token', userCsrf);
     expect(logoutRes.status).toBe(200);
   });
 });

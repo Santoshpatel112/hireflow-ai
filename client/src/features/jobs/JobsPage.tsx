@@ -46,7 +46,7 @@ type JobFormValues = z.infer<typeof jobFormSchema>;
 export function JobsPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const canManage = user && ['ADMIN', 'RECRUITER'].includes(user.role);
+  const canManage = user?.role === 'ADMIN';
 
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');

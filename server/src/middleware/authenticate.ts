@@ -2,7 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
 import { UserModel } from '../modules/users/user.model';
-import { JwtTokenPayload } from '../types/auth.types';
+import { JwtTokenPayload, normalizeRole } from '../types/auth.types';
 import { AppError } from '../utils/errors';
 
 export const AUTH_COOKIE_NAME = 'access_token';
@@ -40,7 +40,7 @@ export async function authenticate(
     req.auth = {
       userId: user._id.toString(),
       organizationId: user.organizationId.toString(),
-      role: user.role,
+      role: normalizeRole(user.role),
       email: user.email,
       fullName: user.fullName,
     };

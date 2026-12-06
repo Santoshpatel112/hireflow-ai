@@ -188,7 +188,7 @@ export function DashboardPage() {
               Ask AI Assistant
             </Button>
           </Link>
-          {user && ['ADMIN', 'RECRUITER'].includes(user.role) && (
+          {user?.role === 'ADMIN' && (
             <Link to="/jobs">
               <Button size="sm">
                 Manage Jobs
@@ -479,7 +479,7 @@ export function DashboardPage() {
               <CardTitle>Recent Activity & Imports</CardTitle>
               <CardDescription>Audit events & CSV batches</CardDescription>
             </div>
-            {user && ['ADMIN', 'RECRUITER'].includes(user.role) && (
+            {user?.role === 'ADMIN' && (
               <Link to="/audit-logs" className="text-xs font-semibold text-[#D32A43] hover:underline">
                 Audit logs
               </Link>

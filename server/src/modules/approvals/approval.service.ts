@@ -43,20 +43,6 @@ export async function createStageChangeProposal(params: {
     throw new AppError(404, 'NOT_FOUND', 'Candidate not found');
   }
 
-  if (params.auth.role === 'ADMIN') {
-    if (!candidate.assignedJobId) {
-      throw new AppError(403, 'PERMISSION_DENIED', 'Candidate is not assigned to your jobs');
-    }
-    const hmJob = await JobModel.findOne({
-      _id: candidate.assignedJobId,
-      organizationId: new mongoose.Types.ObjectId(params.auth.organizationId),
-      hiringManagerId: new mongoose.Types.ObjectId(params.auth.userId),
-    }).lean();
-    if (!hmJob) {
-      throw new AppError(403, 'PERMISSION_DENIED', 'Candidate is not assigned to your jobs');
-    }
-  }
-
   if (!isTransitionAllowed(candidate.stage, params.toStage)) {
     throw new AppError(
       400,
@@ -227,23 +213,6 @@ export async function listPendingActions(
     filter.status = status;
   }
 
-  if (auth.role === 'ADMIN') {
-    const hmJobs = await JobModel.find({
-      organizationId: new mongoose.Types.ObjectId(auth.organizationId),
-      hiringManagerId: new mongoose.Types.ObjectId(auth.userId),
-    })
-      .select('_id')
-      .lean();
-    const hmJobIds = hmJobs.map((j) => j._id);
-    const hmCandidates = await CandidateModel.find({
-      organizationId: new mongoose.Types.ObjectId(auth.organizationId),
-      assignedJobId: { $in: hmJobIds },
-    })
-      .select('_id')
-      .lean();
-    filter.targetEntityId = { $in: hmCandidates.map((c) => c._id) };
-  }
-
   return PendingActionModel.find(filter)
     .sort({ createdAt: -1 })
     .limit(100)
@@ -289,14 +258,6 @@ export async function approvePendingAction(
     throw new AppError(409, 'EXPIRED_ACTION', 'This action proposal has expired');
   }
 
-  if (auth.role === 'ADMIN' && existing.actionType !== 'CHANGE_STAGE') {
-    throw new AppError(
-      403,
-      'PERMISSION_DENIED',
-      'Hiring managers can only approve stage-change proposals',
-    );
-  }
-
   // Atomic lock transition PENDING -> EXECUTING (idempotency & concurrency guard)
   const claimed = await PendingActionModel.findOneAndUpdate(
     {
@@ -325,20 +286,6 @@ export async function approvePendingAction(
       claimed.reviewNote = 'Target candidate no longer exists or is archived';
       await claimed.save();
       throw new AppError(409, 'CONFLICT_ERROR', 'Target candidate is no longer active');
-    }
-
-    if (auth.role === 'ADMIN') {
-      if (!candidate.assignedJobId) {
-        throw new AppError(403, 'PERMISSION_DENIED', 'Candidate is not assigned to your jobs');
-      }
-      const hmJob = await JobModel.findOne({
-        _id: candidate.assignedJobId,
-        organizationId: orgObjectId,
-        hiringManagerId: new mongoose.Types.ObjectId(auth.userId),
-      }).lean();
-      if (!hmJob) {
-        throw new AppError(403, 'PERMISSION_DENIED', 'Candidate is not assigned to your jobs');
-      }
     }
 
     // Stale-state verification
@@ -473,24 +420,6 @@ export async function rejectPendingAction(
 
   if (action.status !== 'PENDING') {
     throw new AppError(409, 'CONFLICT_ERROR', `Action is already ${action.status}`);
-  }
-
-  if (auth.role === 'ADMIN') {
-    const candidate = await CandidateModel.findOne({
-      _id: action.targetEntityId,
-      organizationId: orgObjectId,
-    }).lean();
-    if (!candidate?.assignedJobId) {
-      throw new AppError(403, 'PERMISSION_DENIED', 'Candidate is not assigned to your jobs');
-    }
-    const hmJob = await JobModel.findOne({
-      _id: candidate.assignedJobId,
-      organizationId: orgObjectId,
-      hiringManagerId: new mongoose.Types.ObjectId(auth.userId),
-    }).lean();
-    if (!hmJob) {
-      throw new AppError(403, 'PERMISSION_DENIED', 'Candidate is not assigned to your jobs');
-    }
   }
 
   action.status = 'REJECTED';

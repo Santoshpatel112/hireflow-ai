@@ -20,6 +20,7 @@ export const createJobSchema = z
       .default({ min: 0, max: 0, currency: 'USD' }),
     hiringManagerId: z.string().trim().optional().nullable(),
     status: z.enum(JOB_STATUSES).default('OPEN'),
+    closesAt: z.string().datetime().optional().nullable(),
   })
   .refine((data) => data.experienceMax >= data.experienceMin, {
     message: 'Maximum experience must be greater than or equal to minimum experience',
@@ -52,6 +53,7 @@ export const updateJobSchema = z
       .optional(),
     hiringManagerId: z.string().trim().optional().nullable(),
     status: z.enum(JOB_STATUSES).optional(),
+    closesAt: z.string().datetime().optional().nullable(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field must be updated',

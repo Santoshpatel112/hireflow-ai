@@ -8,6 +8,9 @@ export const NOTIFICATION_TYPES = [
   'CSV_COMPLETED',
   'DOCUMENT_INDEXED',
   'DOCUMENT_FAILED',
+  'APPLICATION_SUBMITTED',
+  'APPLICATION_RECEIVED',
+  'APPLICATION_STATUS_CHANGED',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

@@ -15,7 +15,7 @@ const router = Router();
 
 router.use(authenticate);
 
-router.get('/hiring-managers', listHiringManagersController);
+router.get('/hiring-managers', requireRole('ADMIN'), listHiringManagersController);
 router.get('/', requireRole('ADMIN'), listUsersController);
 router.post('/', requireRole('ADMIN'), csrfProtection, validate({ body: createUserSchema }), createUserController);
 router.patch('/:id', requireRole('ADMIN'), csrfProtection, validate({ body: updateUserSchema }), updateUserController);

@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { createApp } from '../../src/app';
+import { loginAsAdmin } from '../helpers/testAuth';
 import * as groqConfig from '../../src/config/groq';
 import { executeControlledTool, ToolExecutionContext } from '../../src/modules/ai-agent/toolRegistry';
 import * as embeddingService from '../../src/services/embedding/embedding.service';
@@ -9,19 +10,15 @@ const app = createApp();
 
 describe('AI Evaluation Suite: Controlled Tools, RAG Citations, Prompt Injection & Error Handling', () => {
   it('executes all read-only AI tools accurately against live MongoDB records and handles empty result sets', async () => {
-    const reg = await request(app).post('/api/v1/auth/register').send({
-      organizationName: 'AI Eval Corp',
-      fullName: 'Eval Admin',
-      email: 'eval@aicorp.io',
-      password: 'Password123',
-    });
-    const cookies = reg.headers['set-cookie'] as unknown as string[];
-    const csrf = reg.body.data.csrfToken as string;
+    // Administrative accounts are provisioned directly (public registration only creates USER).
+    const admin = await loginAsAdmin(app, 'AI Eval Corp');
+    const cookies = admin.cookies;
+    const csrf = admin.csrfToken;
     const auth: AuthContext = {
-      userId: reg.body.data.user.id,
-      organizationId: reg.body.data.user.organizationId,
+      userId: admin.userId,
+      organizationId: admin.organizationId,
       role: 'ADMIN',
-      email: 'eval@aicorp.io',
+      email: admin.email,
       fullName: 'Eval Admin',
     };
 
@@ -38,6 +35,7 @@ describe('AI Evaluation Suite: Controlled Tools, RAG Citations, Prompt Injection
         experienceMax: 7,
         location: 'Remote',
         status: 'OPEN',
+        hiringManagerId: admin.userId,
       });
     const jobId = jobRes.body.data._id as string;
 
@@ -66,6 +64,7 @@ describe('AI Evaluation Suite: Controlled Tools, RAG Citations, Prompt Injection
         experienceYears: 2,
         noticePeriodDays: 14,
         stage: 'SHORTLISTED',
+        assignedJobId: jobId,
       });
 
     const ctx: ToolExecutionContext = {
@@ -144,14 +143,10 @@ describe('AI Evaluation Suite: Controlled Tools, RAG Citations, Prompt Injection
   });
 
   it('verifies RAG multi-doc retrieval, strips deleted/fabricated citations, enforces 5-iteration limit, and handles missing GROQ_API_KEY', async () => {
-    const reg = await request(app).post('/api/v1/auth/register').send({
-      organizationName: 'RAG Eval Org',
-      fullName: 'Eval User',
-      email: 'rageval@aicorp.io',
-      password: 'Password123',
-    });
-    const cookies = reg.headers['set-cookie'] as unknown as string[];
-    const csrf = reg.body.data.csrfToken as string;
+    // Documents and the grounded agent are ADMIN-only; provision an ADMIN session directly.
+    const admin = await loginAsAdmin(app, 'RAG Eval Org');
+    const cookies = admin.cookies;
+    const csrf = admin.csrfToken;
 
     // Without GROQ_API_KEY, returns 503 AI_UNAVAILABLE gracefully
     jest.spyOn(groqConfig, 'getGroqClient').mockReturnValue(null);

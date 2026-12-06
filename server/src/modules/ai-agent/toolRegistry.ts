@@ -109,7 +109,7 @@ const searchCandidatesTool: ControlledToolDefinition<z.infer<typeof searchCandid
   name: 'search_candidates',
   description:
     'Search active candidates in the organization by skills, experience, notice period, stage, job, or keyword.',
-  allowedRoles: ['ADMIN', 'ADMIN'],
+  allowedRoles: ['ADMIN'],
   zodSchema: searchCandidatesSchema,
   jsonSchema: {
     type: 'object',
@@ -200,7 +200,7 @@ const searchCandidatesTool: ControlledToolDefinition<z.infer<typeof searchCandid
 const getCandidateDetailsTool: ControlledToolDefinition<z.infer<typeof getCandidateDetailsSchema>> = {
   name: 'get_candidate_details',
   description: 'Fetch detailed profile and stage history for a specific candidate by ID or name/email.',
-  allowedRoles: ['ADMIN', 'ADMIN'],
+  allowedRoles: ['ADMIN'],
   zodSchema: getCandidateDetailsSchema,
   jsonSchema: {
     type: 'object',
@@ -273,7 +273,7 @@ const getCandidateDetailsTool: ControlledToolDefinition<z.infer<typeof getCandid
 const searchJobsTool: ControlledToolDefinition<z.infer<typeof searchJobsSchema>> = {
   name: 'search_jobs',
   description: 'Search jobs in the organization by title, department, skills, or status.',
-  allowedRoles: ['ADMIN', 'ADMIN'],
+  allowedRoles: ['ADMIN'],
   zodSchema: searchJobsSchema,
   jsonSchema: {
     type: 'object',
@@ -289,9 +289,6 @@ const searchJobsTool: ControlledToolDefinition<z.infer<typeof searchJobsSchema>>
       organizationId: new mongoose.Types.ObjectId(ctx.auth.organizationId),
       status: args.status ?? { $ne: 'ARCHIVED' },
     };
-    if (ctx.auth.role === 'ADMIN') {
-      filter.hiringManagerId = new mongoose.Types.ObjectId(ctx.auth.userId);
-    }
     if (args.department) {
       filter.department = new RegExp(args.department.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     }
@@ -333,7 +330,7 @@ const searchJobsTool: ControlledToolDefinition<z.infer<typeof searchJobsSchema>>
 const getPipelineSummaryTool: ControlledToolDefinition<z.infer<typeof getPipelineSummarySchema>> = {
   name: 'get_pipeline_summary',
   description: 'Get live candidate counts across all 9 recruitment pipeline stages.',
-  allowedRoles: ['ADMIN', 'ADMIN'],
+  allowedRoles: ['ADMIN'],
   zodSchema: getPipelineSummarySchema,
   jsonSchema: {
     type: 'object',
@@ -363,7 +360,7 @@ const searchDocumentsTool: ControlledToolDefinition<z.infer<typeof searchDocumen
   name: 'search_documents',
   description:
     'Semantically search uploaded recruitment policy documents, interview guides, and job specs.',
-  allowedRoles: ['ADMIN', 'ADMIN'],
+  allowedRoles: ['ADMIN'],
   zodSchema: searchDocumentsSchema,
   jsonSchema: {
     type: 'object',
@@ -422,7 +419,7 @@ const proposeStageChangeTool: ControlledToolDefinition<z.infer<typeof proposeSta
   name: 'propose_stage_change',
   description:
     'Create a pending human-approval proposal to move a candidate to a new recruitment stage. Does NOT modify the candidate directly.',
-  allowedRoles: ['ADMIN', 'ADMIN'],
+  allowedRoles: ['ADMIN'],
   zodSchema: proposeStageChangeSchema,
   jsonSchema: {
     type: 'object',

@@ -50,7 +50,7 @@ export async function listHiringManagers(organizationId: string) {
   const users = await UserModel.find({
     organizationId: new mongoose.Types.ObjectId(organizationId),
     status: 'ACTIVE',
-    role: { $in: ['ADMIN', 'RECRUITER', 'HIRING_MANAGER'] },
+    role: 'ADMIN',
   })
     .select('fullName email role')
     .sort({ fullName: 1 })

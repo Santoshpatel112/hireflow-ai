@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response, Router } from 'express';
 import mongoose from 'mongoose';
 import { authenticate } from '../../middleware/authenticate';
+import { requireRole } from '../../middleware/authorize';
 import { sendSuccess } from '../../utils/apiResponse';
 import { PendingActionModel } from '../approvals/pendingAction.model';
 import { AuditLogModel } from '../audit-logs/auditLog.model';
@@ -10,19 +11,16 @@ import { DocumentModel } from '../documents/document.model';
 import { JobModel } from '../jobs/job.model';
 
 const router = Router();
-router.use(authenticate);
+router.use(authenticate, requireRole('ADMIN'));
 
 router.get('/overview', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const orgId = new mongoose.Types.ObjectId(req.auth!.organizationId);
-    const isAdmin = req.auth!.role === 'ADMIN';
-    const userId = new mongoose.Types.ObjectId(req.auth!.userId);
 
     const jobFilter: Record<string, unknown> = { organizationId: orgId };
-    // In 2-role system, ADMIN sees all jobs, USER sees none (dashboard is ADMIN-only)
-    
+    // In the 2-role system ADMIN sees all jobs in the organization.
+
     const scopedJobs = await JobModel.find(jobFilter).select('_id status title department').lean();
-    const scopedJobIds = scopedJobs.map((j) => j._id);
 
     const candidateFilter: Record<string, unknown> = {
       organizationId: orgId,
@@ -177,22 +175,20 @@ router.get('/search', async (req: Request, res: Response, next: NextFunction) =>
 
     const orgId = new mongoose.Types.ObjectId(req.auth!.organizationId);
     const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    const isAdmin = req.auth!.role === 'ADMIN';
-    const userId = new mongoose.Types.ObjectId(req.auth!.userId);
 
     const jobFilter: Record<string, unknown> = {
       organizationId: orgId,
       status: { $ne: 'ARCHIVED' },
       $or: [{ title: regex }, { department: regex }, { requiredSkills: regex }],
     };
-    // In 2-role system, ADMIN sees all jobs
+    // In the 2-role system ADMIN sees all jobs.
 
     const candidateFilter: Record<string, unknown> = {
       organizationId: orgId,
       isArchived: false,
       $or: [{ fullName: regex }, { email: regex }, { skills: regex }, { currentCompany: regex }],
     };
-    // ADMIN sees all candidates
+    // ADMIN sees all candidates.
 
     const [jobs, candidates, documents] = await Promise.all([
       JobModel.find(jobFilter).limit(5).select('title department status').lean(),

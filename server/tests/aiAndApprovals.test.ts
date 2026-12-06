@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
+import { addUserAndLogin, loginAsAdmin } from './helpers/testAuth';
 import * as groqConfig from '../src/config/groq';
 import { PendingActionModel } from '../src/modules/approvals/pendingAction.model';
 
@@ -7,34 +8,32 @@ const app = createApp();
 
 describe('AI Assistant Tool Calling & Human-in-the-Loop Approvals', () => {
   it('grounds AI answers, blocks hallucinated citations, creates PendingAction without mutating DB, and enforces approve/reject/idempotency/expiry/conflict/RBAC', async () => {
-    const reg = await request(app).post('/api/v1/auth/register').send({
-      organizationName: 'AI Safety Org',
-      fullName: 'Lead Admin',
-      email: 'lead@aisafety.test',
-      password: 'Password123',
-    });
-    const adminCookies = reg.headers['set-cookie'] as unknown as string[];
-    const adminCsrf = reg.body.data.csrfToken as string;
+    // Administrative accounts are provisioned directly (public registration only creates USER).
+    const admin = await loginAsAdmin(app, 'AI Safety Org');
+    const adminCookies = admin.cookies;
+    const adminCsrf = admin.csrfToken;
 
-    // Create Viewer user
-    await request(app)
-      .post('/api/v1/users')
+    // A USER (applicant) in the same org has no administrative privileges.
+    const applicant = await addUserAndLogin(app, admin.organizationId, 'USER', 'Read User');
+
+    // Create a job owned by this admin so the candidate can be actioned under ADMIN scoping.
+    const jobRes = await request(app)
+      .post('/api/v1/jobs')
       .set('Cookie', adminCookies)
       .set('X-CSRF-Token', adminCsrf)
       .send({
-        fullName: 'Read Viewer',
-        email: 'viewer@aisafety.test',
-        password: 'Password123',
-        role: 'VIEWER',
+        title: 'Backend Engineer',
+        department: 'Engineering',
+        description: 'Own backend engineering hiring.',
+        experienceMin: 2,
+        experienceMax: 6,
+        location: 'Remote',
+        status: 'OPEN',
+        hiringManagerId: admin.userId,
       });
+    const jobId = jobRes.body.data._id as string;
 
-    const viewerLogin = await request(app)
-      .post('/api/v1/auth/login')
-      .send({ email: 'viewer@aisafety.test', password: 'Password123' });
-    const viewerCookies = viewerLogin.headers['set-cookie'] as unknown as string[];
-    const viewerCsrf = viewerLogin.body.data.csrfToken as string;
-
-    // Create candidate Rahul Sharma at SCREENING
+    // Create candidate Rahul Sharma at SCREENING assigned to the admin-owned job
     const candRes = await request(app)
       .post('/api/v1/candidates')
       .set('Cookie', adminCookies)
@@ -46,6 +45,7 @@ describe('AI Assistant Tool Calling & Human-in-the-Loop Approvals', () => {
         experienceYears: 4,
         noticePeriodDays: 7,
         stage: 'SCREENING',
+        assignedJobId: jobId,
       });
     const candidateId = candRes.body.data._id as string;
 
@@ -140,13 +140,13 @@ describe('AI Assistant Tool Calling & Human-in-the-Loop Approvals', () => {
       .set('Cookie', adminCookies);
     expect(beforeApprove.body.data.stage).toBe('SCREENING');
 
-    // Viewer CANNOT approve pending action
-    const viewerApprove = await request(app)
+    // USER (applicant) CANNOT approve pending action
+    const userApprove = await request(app)
       .post(`/api/v1/approvals/${pendingActionId}/approve`)
-      .set('Cookie', viewerCookies)
-      .set('X-CSRF-Token', viewerCsrf)
+      .set('Cookie', applicant.cookies)
+      .set('X-CSRF-Token', applicant.csrfToken)
       .send({});
-    expect(viewerApprove.status).toBe(403);
+    expect(userApprove.status).toBe(403);
 
     // Admin approves pending action -> executes update
     const approveRes = await request(app)
@@ -167,12 +167,12 @@ describe('AI Assistant Tool Calling & Human-in-the-Loop Approvals', () => {
 
     // Expired proposal test
     const expiredAction = await PendingActionModel.create({
-      organizationId: reg.body.data.user.organizationId,
+      organizationId: admin.organizationId,
       actionType: 'CHANGE_STAGE',
       targetEntityType: 'Candidate',
       targetEntityId: candidateId,
       targetLabel: 'Rahul Sharma',
-      requestedBy: reg.body.data.user.id,
+      requestedBy: admin.userId,
       reason: 'Expired test',
       expectedCurrentState: { stage: 'SHORTLISTED', targetVersion: 1 },
       proposedChanges: { stage: 'INTERVIEW' },

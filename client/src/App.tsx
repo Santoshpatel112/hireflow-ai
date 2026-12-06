@@ -4,9 +4,18 @@ import { Toaster } from 'sonner';
 import { ApprovalsPage } from '@/components/approvals/ApprovalsPage';
 import { DashboardPage } from '@/components/dashboard/DashboardPage';
 import { AppShell } from '@/components/layout/AppShell';
+import { ApplicantShell } from '@/components/layout/ApplicantShell';
 import { PipelinePage } from '@/components/pipeline/PipelinePage';
 import { Skeleton } from '@/components/ui/feedback';
 import { AiAssistantPage } from '@/features/ai-assistant/AiAssistantPage';
+import { ApplicantDashboardPage } from '@/features/applicant/ApplicantDashboardPage';
+import { ApplicantProfilePage } from '@/features/applicant/ApplicantProfilePage';
+import { ApplicantSettingsPage } from '@/features/applicant/ApplicantSettingsPage';
+import { CareerAssistantPage } from '@/features/applicant/CareerAssistantPage';
+import { ExploreJobDetailPage } from '@/features/applicant/ExploreJobDetailPage';
+import { ExploreJobsPage } from '@/features/applicant/ExploreJobsPage';
+import { MyApplicationsPage } from '@/features/applicant/MyApplicationsPage';
+import { SavedJobsPage } from '@/features/applicant/SavedJobsPage';
 import { AuditLogsPage } from '@/features/audit/AuditLogsPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
@@ -20,6 +29,10 @@ import { SettingsPage } from '@/features/settings/SettingsPage';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
 import { ThemeProvider } from '@/hooks/useTheme';
 import { UserRole } from '@/types/domain';
+
+function homePathForRole(role: UserRole): string {
+  return role === 'ADMIN' ? '/dashboard' : '/applicant';
+}
 
 function ProtectedRoute({
   children,
@@ -43,7 +56,7 @@ function ProtectedRoute({
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={homePathForRole(user.role)} replace />;
   }
 
   return <>{children}</>;
@@ -52,8 +65,25 @@ function ProtectedRoute({
 function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
   if (isLoading) return null;
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (user) return <Navigate to={homePathForRole(user.role)} replace />;
   return <>{children}</>;
+}
+
+function RoleShell() {
+  const { user } = useAuth();
+  return user?.role === 'ADMIN' ? <AppShell /> : <ApplicantShell />;
+}
+
+function SettingsByRole() {
+  const { user } = useAuth();
+  return user?.role === 'ADMIN' ? <SettingsPage /> : <ApplicantSettingsPage />;
+}
+
+function HomeRedirect() {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  return <Navigate to={homePathForRole(user.role)} replace />;
 }
 
 class AppErrorBoundary extends React.Component<
@@ -97,67 +127,191 @@ export function App() {
   return (
     <AppErrorBoundary>
       <ThemeProvider>
-      <AuthProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route
-              path="/login"
-              element={
-                <PublicOnlyRoute>
-                  <LoginPage />
-                </PublicOnlyRoute>
-              }
-            />
-            <Route
-              path="/register"
-              element={
-                <PublicOnlyRoute>
-                  <RegisterPage />
-                </PublicOnlyRoute>
-              }
-            />
-
-            <Route
-              element={
-                <ProtectedRoute>
-                  <AppShell />
-                </ProtectedRoute>
-              }
-            >
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/jobs" element={<JobsPage />} />
-              <Route path="/jobs/:id" element={<JobDetailPage />} />
-              <Route path="/candidates" element={<CandidatesPage />} />
-              <Route path="/candidates/:id" element={<CandidateDetailPage />} />
-              <Route path="/pipeline" element={<PipelinePage />} />
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
               <Route
-                path="/csv-imports"
+                path="/login"
                 element={
-                  <ProtectedRoute allowedRoles={['ADMIN']}>
-                    <CsvImportPage />
-                  </ProtectedRoute>
+                  <PublicOnlyRoute>
+                    <LoginPage />
+                  </PublicOnlyRoute>
                 }
               />
-              <Route path="/documents" element={<DocumentsPage />} />
-              <Route path="/ai-assistant" element={<AiAssistantPage />} />
-              <Route path="/approvals" element={<ApprovalsPage />} />
               <Route
-                path="/audit-logs"
+                path="/register"
                 element={
-                  <ProtectedRoute allowedRoles={['ADMIN']}>
-                    <AuditLogsPage />
-                  </ProtectedRoute>
+                  <PublicOnlyRoute>
+                    <RegisterPage />
+                  </PublicOnlyRoute>
                 }
               />
-              <Route path="/settings" element={<SettingsPage />} />
-            </Route>
 
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
-          </Routes>
-        </BrowserRouter>
-        <Toaster position="top-right" richColors />
-      </AuthProvider>
-    </ThemeProvider>
+              <Route
+                element={
+                  <ProtectedRoute>
+                    <RoleShell />
+                  </ProtectedRoute>
+                }
+              >
+                {/* ADMIN routes */}
+                <Route
+                  path="/dashboard"
+                  element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                      <DashboardPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/jobs"
+                  element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                      <JobsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/jobs/:id"
+                  element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                      <JobDetailPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/candidates"
+                  element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                      <CandidatesPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/candidates/:id"
+                  element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                      <CandidateDetailPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/pipeline"
+                  element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                      <PipelinePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/csv-imports"
+                  element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                      <CsvImportPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/documents"
+                  element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                      <DocumentsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/ai-assistant"
+                  element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                      <AiAssistantPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/approvals"
+                  element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                      <ApprovalsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/audit-logs"
+                  element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                      <AuditLogsPage />
+                    </ProtectedRoute>
+                  }
+                />
+
+                {/* USER (applicant) routes */}
+                <Route
+                  path="/applicant"
+                  element={
+                    <ProtectedRoute allowedRoles={['USER']}>
+                      <ApplicantDashboardPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/explore-jobs"
+                  element={
+                    <ProtectedRoute allowedRoles={['USER']}>
+                      <ExploreJobsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/explore-jobs/:id"
+                  element={
+                    <ProtectedRoute allowedRoles={['USER']}>
+                      <ExploreJobDetailPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/my-applications"
+                  element={
+                    <ProtectedRoute allowedRoles={['USER']}>
+                      <MyApplicationsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/saved-jobs"
+                  element={
+                    <ProtectedRoute allowedRoles={['USER']}>
+                      <SavedJobsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/profile"
+                  element={
+                    <ProtectedRoute allowedRoles={['USER']}>
+                      <ApplicantProfilePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/career-assistant"
+                  element={
+                    <ProtectedRoute allowedRoles={['USER']}>
+                      <CareerAssistantPage />
+                    </ProtectedRoute>
+                  }
+                />
+
+                {/* Shared */}
+                <Route path="/settings" element={<SettingsByRole />} />
+              </Route>
+
+              <Route path="*" element={<HomeRedirect />} />
+            </Routes>
+          </BrowserRouter>
+          <Toaster position="top-right" richColors />
+        </AuthProvider>
+      </ThemeProvider>
     </AppErrorBoundary>
   );
 }

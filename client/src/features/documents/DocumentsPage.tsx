@@ -45,7 +45,7 @@ interface SearchChunk {
 export function DocumentsPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const canManage = user && ['ADMIN', 'RECRUITER'].includes(user.role);
+  const canManage = user?.role === 'ADMIN';
 
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<'POLICY' | 'JOB_SPEC' | 'INTERVIEW_GUIDE' | 'RESUME' | 'OTHER'>('POLICY');

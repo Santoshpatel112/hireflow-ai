@@ -12,40 +12,67 @@ import { UserModel } from '../modules/users/user.model';
 async function seed(): Promise<void> {
   await connectDatabase(env.MONGODB_URI);
 
-  const existingOrg = await OrganizationModel.findOne({ slug: 'defitex-talent' });
-  if (existingOrg) {
-    logger.info('Seed data already exists; skipping duplicate seed.');
-    await disconnectDatabase();
-    return;
-  }
-
-  const org = await OrganizationModel.create({
-    name: 'Defitex Talent Solutions',
-    slug: 'defitex-talent',
-    settings: { defaultCurrency: 'USD', allowViewerAiRead: true },
-  });
+  // Ensure the platform organization exists (idempotent).
+  const org =
+    (await OrganizationModel.findOne({ slug: 'defitex-talent' })) ??
+    (await OrganizationModel.create({
+      name: 'Defitex Talent Solutions',
+      slug: 'defitex-talent',
+      settings: { defaultCurrency: 'USD', allowViewerAiRead: true },
+    }));
 
   const passwordHash = await bcrypt.hash('DemoPass123!', 12);
 
-  // Create demo users: 1 ADMIN and 1 USER (applicant)
-  const [admin, user] = await UserModel.create([
+  // Upsert the demo accounts on every run. This repairs legacy demo users whose
+  // role predates the two-role enum (ADMIN | USER) or whose password hash is stale,
+  // without creating duplicates.
+  const demoUsers = [
     {
-      organizationId: org._id,
-      fullName: 'Admin User',
       email: 'admin@hireflow.demo',
-      passwordHash,
-      role: 'ADMIN',
-      status: 'ACTIVE',
+      fullName: 'Admin User',
+      role: 'ADMIN' as const,
     },
     {
-      organizationId: org._id,
-      fullName: 'John Applicant',
       email: 'user@hireflow.demo',
-      passwordHash,
-      role: 'USER',
-      status: 'ACTIVE',
+      fullName: 'John Applicant',
+      role: 'USER' as const,
     },
-  ]);
+  ];
+
+  for (const demo of demoUsers) {
+    await UserModel.updateOne(
+      { email: demo.email },
+      {
+        $set: {
+          organizationId: org._id,
+          fullName: demo.fullName,
+          passwordHash,
+          role: demo.role,
+          status: 'ACTIVE',
+        },
+      },
+      { upsert: true },
+    );
+  }
+
+  const admin = await UserModel.findOne({ email: 'admin@hireflow.demo' }).lean();
+  const user = await UserModel.findOne({ email: 'user@hireflow.demo' }).lean();
+
+  if (!admin || !user) {
+    throw new Error('Failed to provision demo accounts');
+  }
+
+  // Only seed sample recruitment data when the organization has no jobs yet, so
+  // re-running the seed never duplicates jobs, candidates, or documents.
+  const existingJobCount = await JobModel.countDocuments({ organizationId: org._id });
+  if (existingJobCount > 0) {
+    logger.info(
+      { org: org.name, admin: admin.email, user: user.email },
+      'Demo accounts verified; sample recruitment data already present.',
+    );
+    await disconnectDatabase();
+    return;
+  }
 
   const [job1, job2, job3] = await JobModel.create([
     {
@@ -60,9 +87,9 @@ async function seed(): Promise<void> {
       employmentType: 'FULL_TIME',
       location: 'Gurugram / Hybrid',
       salaryRange: { min: 110000, max: 155000, currency: 'USD' },
-      hiringManagerId: admin!._id,
+      hiringManagerId: admin._id,
       status: 'OPEN',
-      createdBy: admin!._id,
+      createdBy: admin._id,
     },
     {
       organizationId: org._id,
@@ -76,9 +103,9 @@ async function seed(): Promise<void> {
       employmentType: 'FULL_TIME',
       location: 'Remote (India / US)',
       salaryRange: { min: 145000, max: 195000, currency: 'USD' },
-      hiringManagerId: admin!._id,
+      hiringManagerId: admin._id,
       status: 'OPEN',
-      createdBy: admin!._id,
+      createdBy: admin._id,
     },
     {
       organizationId: org._id,
@@ -91,9 +118,9 @@ async function seed(): Promise<void> {
       employmentType: 'FULL_TIME',
       location: 'Bengaluru',
       salaryRange: { min: 85000, max: 120000, currency: 'USD' },
-      hiringManagerId: admin!._id,
+      hiringManagerId: admin._id,
       status: 'OPEN',
-      createdBy: admin!._id,
+      createdBy: admin._id,
     },
   ]);
 
@@ -112,11 +139,11 @@ async function seed(): Promise<void> {
       assignedJobId: job1!._id,
       stage: 'SCREENING',
       stageHistory: [
-        { fromStage: null, toStage: 'APPLIED', changedBy: admin!._id, reason: 'Direct application' },
-        { fromStage: 'APPLIED', toStage: 'SCREENING', changedBy: admin!._id, reason: 'Strong full-stack match' },
+        { fromStage: null, toStage: 'APPLIED', changedBy: admin._id, reason: 'Direct application' },
+        { fromStage: 'APPLIED', toStage: 'SCREENING', changedBy: admin._id, reason: 'Strong full-stack match' },
       ],
       source: 'MANUAL',
-      createdBy: admin!._id,
+      createdBy: admin._id,
     },
     {
       organizationId: org._id,
@@ -131,12 +158,12 @@ async function seed(): Promise<void> {
       assignedJobId: job1!._id,
       stage: 'TECHNICAL_ROUND',
       stageHistory: [
-        { fromStage: null, toStage: 'APPLIED', changedBy: admin!._id, reason: 'Referral' },
-        { fromStage: 'APPLIED', toStage: 'SHORTLISTED', changedBy: admin!._id, reason: 'Immediate joiner' },
-        { fromStage: 'SHORTLISTED', toStage: 'TECHNICAL_ROUND', changedBy: admin!._id, reason: 'Passed screen' },
+        { fromStage: null, toStage: 'APPLIED', changedBy: admin._id, reason: 'Referral' },
+        { fromStage: 'APPLIED', toStage: 'SHORTLISTED', changedBy: admin._id, reason: 'Immediate joiner' },
+        { fromStage: 'SHORTLISTED', toStage: 'TECHNICAL_ROUND', changedBy: admin._id, reason: 'Passed screen' },
       ],
       source: 'REFERRAL',
-      createdBy: admin!._id,
+      createdBy: admin._id,
     },
     {
       organizationId: org._id,
@@ -151,11 +178,11 @@ async function seed(): Promise<void> {
       assignedJobId: job2!._id,
       stage: 'SHORTLISTED',
       stageHistory: [
-        { fromStage: null, toStage: 'APPLIED', changedBy: admin!._id, reason: 'Applied' },
-        { fromStage: 'APPLIED', toStage: 'SHORTLISTED', changedBy: admin!._id, reason: 'Deep RAG background' },
+        { fromStage: null, toStage: 'APPLIED', changedBy: admin._id, reason: 'Applied' },
+        { fromStage: 'APPLIED', toStage: 'SHORTLISTED', changedBy: admin._id, reason: 'Deep RAG background' },
       ],
       source: 'CAREER_PAGE',
-      createdBy: admin!._id,
+      createdBy: admin._id,
     },
     {
       organizationId: org._id,
@@ -170,11 +197,11 @@ async function seed(): Promise<void> {
       assignedJobId: job1!._id,
       stage: 'INTERVIEW',
       stageHistory: [
-        { fromStage: null, toStage: 'APPLIED', changedBy: admin!._id, reason: 'Applied' },
-        { fromStage: 'APPLIED', toStage: 'INTERVIEW', changedBy: admin!._id, reason: 'UI portfolio approved' },
+        { fromStage: null, toStage: 'APPLIED', changedBy: admin._id, reason: 'Applied' },
+        { fromStage: 'APPLIED', toStage: 'INTERVIEW', changedBy: admin._id, reason: 'UI portfolio approved' },
       ],
       source: 'MANUAL',
-      createdBy: admin!._id,
+      createdBy: admin._id,
     },
     {
       organizationId: org._id,
@@ -189,11 +216,11 @@ async function seed(): Promise<void> {
       assignedJobId: job3!._id,
       stage: 'OFFERED',
       stageHistory: [
-        { fromStage: null, toStage: 'APPLIED', changedBy: admin!._id, reason: 'Applied' },
-        { fromStage: 'APPLIED', toStage: 'OFFERED', changedBy: admin!._id, reason: 'Final panel approved' },
+        { fromStage: null, toStage: 'APPLIED', changedBy: admin._id, reason: 'Applied' },
+        { fromStage: 'APPLIED', toStage: 'OFFERED', changedBy: admin._id, reason: 'Final panel approved' },
       ],
       source: 'AGENCY',
-      createdBy: admin!._id,
+      createdBy: admin._id,
     },
     {
       organizationId: org._id,
@@ -208,11 +235,11 @@ async function seed(): Promise<void> {
       assignedJobId: job1!._id,
       stage: 'HIRED',
       stageHistory: [
-        { fromStage: null, toStage: 'APPLIED', changedBy: admin!._id, reason: 'Applied' },
-        { fromStage: 'APPLIED', toStage: 'HIRED', changedBy: admin!._id, reason: 'Offer accepted' },
+        { fromStage: null, toStage: 'APPLIED', changedBy: admin._id, reason: 'Applied' },
+        { fromStage: 'APPLIED', toStage: 'HIRED', changedBy: admin._id, reason: 'Offer accepted' },
       ],
       source: 'REFERRAL',
-      createdBy: admin!._id,
+      createdBy: admin._id,
     },
   ]);
 
@@ -223,7 +250,7 @@ async function seed(): Promise<void> {
     targetEntityType: 'Candidate',
     targetEntityId: rahul._id,
     targetLabel: rahul.fullName,
-    requestedBy: admin!._id,
+    requestedBy: admin._id,
     reason: '7-day notice period and full React/Node.js stack alignment for Senior Full Stack role',
     expectedCurrentState: { stage: rahul.stage, targetVersion: rahul.__v },
     proposedChanges: { stage: 'SHORTLISTED' },
@@ -243,7 +270,7 @@ async function seed(): Promise<void> {
     status: 'INDEXED',
     chunkCount: 1,
     embeddingModel: env.EMBEDDING_MODEL,
-    uploadedBy: admin!._id,
+    uploadedBy: admin._id,
   });
 
   await DocumentChunkModel.create({
@@ -259,8 +286,8 @@ async function seed(): Promise<void> {
   logger.info(
     {
       org: org.name,
-      admin: admin!.email,
-      user: user!.email,
+      admin: admin.email,
+      user: user.email,
     },
     'Seeded HireFlow AI demo workspace successfully',
   );

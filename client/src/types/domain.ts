@@ -52,8 +52,108 @@ export interface Job {
   hiringManagerId?: { _id: string; fullName: string; email: string } | string | null;
   status: 'DRAFT' | 'OPEN' | 'ON_HOLD' | 'CLOSED' | 'ARCHIVED';
   candidateCount?: number;
+  closesAt?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export type ApplicationStatus =
+  | 'APPLIED'
+  | 'UNDER_REVIEW'
+  | 'SHORTLISTED'
+  | 'INTERVIEW_SCHEDULED'
+  | 'INTERVIEW_COMPLETED'
+  | 'SELECTED'
+  | 'REJECTED'
+  | 'WITHDRAWN';
+
+export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
+  APPLIED: 'Applied',
+  UNDER_REVIEW: 'Under Review',
+  SHORTLISTED: 'Shortlisted',
+  INTERVIEW_SCHEDULED: 'Interview Scheduled',
+  INTERVIEW_COMPLETED: 'Interview Completed',
+  SELECTED: 'Selected',
+  REJECTED: 'Not Selected',
+  WITHDRAWN: 'Withdrawn',
+};
+
+export interface Application {
+  _id: string;
+  organizationId?: string;
+  userId?: string;
+  candidateId?:
+    | string
+    | { _id: string; fullName: string; email: string; stage?: string };
+  status: ApplicationStatus;
+  coverLetter?: string;
+  additionalInfo?: string;
+  interviewSchedule?: {
+    date: string;
+    duration: number;
+    location?: string;
+    meetingLink?: string;
+    interviewers?: string[];
+    notes?: string;
+    createdAt?: string;
+  };
+  adminNotes?: string;
+  appliedAt: string;
+  createdAt: string;
+  updatedAt?: string;
+  statusHistory: Array<{
+    fromStatus: ApplicationStatus | null;
+    toStatus: ApplicationStatus;
+    changedBy?: { _id?: string; fullName?: string; role?: string } | string;
+    reason?: string;
+    changedAt: string;
+  }>;
+  jobId:
+    | {
+        _id: string;
+        title: string;
+        department?: string;
+        location?: string;
+        status?: string;
+        employmentType?: string;
+        salaryRange?: { min: number; max: number; currency: string };
+      }
+    | string;
+}
+
+export interface ApplicantProfile {
+  id: string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+  phone: string;
+  headline: string;
+  skills: string[];
+  experienceYears: number;
+  currentCompany: string;
+  currentSalary: number | null;
+  expectedSalary: number | null;
+  noticePeriodDays: number;
+  availabilityDate: string | null;
+  hasResume: boolean;
+  resumeFileName: string | null;
+  resumeUploadedAt: string | null;
+}
+
+export interface ApplicantSummary {
+  total: number;
+  byStatus: Record<string, number>;
+  active: number;
+  interviews: number;
+  selected: number;
+  rejected: number;
+  recentApplications: Application[];
+}
+
+export interface SavedJob {
+  _id: string;
+  createdAt: string;
+  jobId: Job | null;
 }
 
 export interface Candidate {

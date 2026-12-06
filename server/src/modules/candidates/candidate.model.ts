@@ -50,9 +50,11 @@ export interface ICandidateResume {
 export interface ICandidate extends Document {
   _id: mongoose.Types.ObjectId;
   organizationId: mongoose.Types.ObjectId;
+  userId?: mongoose.Types.ObjectId | null;
   fullName: string;
   email: string;
   phone?: string;
+  headline?: string;
   skills: string[];
   experienceYears: number;
   currentCompany?: string;
@@ -81,9 +83,12 @@ const candidateSchema = new Schema<ICandidate>(
       required: true,
       index: true,
     },
+    // Links a candidate profile to the authenticated applicant account that owns it.
+    userId: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     fullName: { type: String, required: true, trim: true, maxlength: 140 },
     email: { type: String, required: true, lowercase: true, trim: true, maxlength: 255 },
     phone: { type: String, trim: true, maxlength: 40 },
+    headline: { type: String, trim: true, maxlength: 160 },
     skills: { type: [String], default: [], index: true },
     experienceYears: { type: Number, required: true, default: 0, min: 0, max: 60 },
     currentCompany: { type: String, trim: true, maxlength: 140 },
@@ -144,5 +149,6 @@ candidateSchema.index(
 );
 candidateSchema.index({ organizationId: 1, assignedJobId: 1, stage: 1, isArchived: 1 });
 candidateSchema.index({ organizationId: 1, experienceYears: 1, noticePeriodDays: 1 });
+candidateSchema.index({ organizationId: 1, userId: 1 });
 
 export const CandidateModel = mongoose.model<ICandidate>('Candidate', candidateSchema);

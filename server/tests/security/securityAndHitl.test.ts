@@ -1,145 +1,150 @@
 import request from 'supertest';
 import { createApp } from '../../src/app';
+import { createCandidateUpdateProposal } from '../../src/modules/approvals/approval.service';
 import { PendingActionModel } from '../../src/modules/approvals/pendingAction.model';
 import { CandidateModel } from '../../src/modules/candidates/candidate.model';
+import { addUserAndLogin, loginAsAdmin } from '../helpers/testAuth';
 
 const app = createApp();
 
-describe('Security & HITL Matrix: 4-Role RBAC, IDOR, CSRF, NoSQL Injection & Approval Bypass Defenses', () => {
-  it('enforces full 4-role permission matrix, Hiring Manager job scoping, NoSQL sanitization, and HITL invariants', async () => {
-    // 1. Setup Org 1 with ADMIN, RECRUITER, HIRING_MANAGER, VIEWER
-    const org1 = await request(app).post('/api/v1/auth/register').send({
-      organizationName: 'Matrix Org 1',
-      fullName: 'Org1 Admin',
-      email: 'admin@m1.io',
-      password: 'Password123',
-    });
-    const adminCookies = org1.headers['set-cookie'] as unknown as string[];
-    const adminCsrf = org1.body.data.csrfToken as string;
+describe('Security & HITL Matrix: 2-Role RBAC, Tenant Isolation, CSRF, NoSQL Injection & Approval Bypass Defenses', () => {
+  it('enforces the 2-role permission matrix, tenant isolation, NoSQL sanitization, and HITL invariants', async () => {
+    // 1. Provision two independent organizations. Each loginAsAdmin call creates a
+    // brand-new organization with an ADMIN session (public registration only creates USER).
+    const admin = await loginAsAdmin(app, 'Matrix Org 1');
+    const org2Admin = await loginAsAdmin(app, 'Matrix Org 2');
 
-    const createRoleUser = async (fullName: string, email: string, role: string) => {
-      const r = await request(app)
-        .post('/api/v1/users')
-        .set('Cookie', adminCookies)
-        .set('X-CSRF-Token', adminCsrf)
-        .send({ fullName, email, password: 'Password123', role });
-      expect(r.status).toBe(201);
-      const login = await request(app).post('/api/v1/auth/login').send({ email, password: 'Password123' });
-      return {
-        id: r.body.data.id as string,
-        cookies: login.headers['set-cookie'] as unknown as string[],
-        csrf: login.body.data.csrfToken as string,
-      };
-    };
+    // An applicant (USER) that belongs to Org 1.
+    const applicant = await addUserAndLogin(app, admin.organizationId, 'USER', 'Applicant User');
 
-    const recruiter = await createRoleUser('Rec User', 'rec@m1.io', 'RECRUITER');
-    const hm = await createRoleUser('HM User', 'hm@m1.io', 'HIRING_MANAGER');
-    const viewer = await createRoleUser('View User', 'view@m1.io', 'VIEWER');
+    // --- Least privilege: USER is denied every admin-only endpoint ---
+    const userCreateJob = await request(app)
+      .post('/api/v1/jobs')
+      .set('Cookie', applicant.cookies)
+      .set('X-CSRF-Token', applicant.csrfToken)
+      .send({
+        title: 'Applicant Blocked Job',
+        department: 'Engineering',
+        description: 'Applicants must not be able to create jobs.',
+        experienceMin: 1,
+        experienceMax: 2,
+        location: 'Remote',
+      });
+    expect(userCreateJob.status).toBe(403);
+    expect(userCreateJob.body.code).toBe('PERMISSION_DENIED');
 
-    // Create Job A (assigned to HM) and Job B (unassigned)
+    const userListUsers = await request(app).get('/api/v1/users').set('Cookie', applicant.cookies);
+    expect(userListUsers.status).toBe(403);
+
+    const userAudit = await request(app).get('/api/v1/audit-logs').set('Cookie', applicant.cookies);
+    expect(userAudit.status).toBe(403);
+
+    // --- ADMIN can create jobs and candidates ---
+    // Job A is owned by the acting admin; Job B has no hiring manager assignment.
     const jobA = await request(app)
       .post('/api/v1/jobs')
-      .set('Cookie', recruiter.cookies)
-      .set('X-CSRF-Token', recruiter.csrf)
+      .set('Cookie', admin.cookies)
+      .set('X-CSRF-Token', admin.csrfToken)
       .send({
-        title: 'HM Assigned Job',
+        title: 'Owned Job',
         department: 'Engineering',
-        description: 'Job owned by HM',
+        description: 'Job owned by the acting admin.',
         experienceMin: 2,
         experienceMax: 5,
         location: 'Remote',
-        hiringManagerId: hm.id,
+        hiringManagerId: admin.userId,
       });
     expect(jobA.status).toBe(201);
 
     const jobB = await request(app)
       .post('/api/v1/jobs')
-      .set('Cookie', recruiter.cookies)
-      .set('X-CSRF-Token', recruiter.csrf)
+      .set('Cookie', admin.cookies)
+      .set('X-CSRF-Token', admin.csrfToken)
       .send({
-        title: 'Other Unassigned Job',
+        title: 'Unassigned Job',
         department: 'Sales',
-        description: 'Job not assigned to HM',
+        description: 'Job with no hiring manager assignment.',
         experienceMin: 2,
         experienceMax: 5,
         location: 'Remote',
       });
     expect(jobB.status).toBe(201);
 
-    // HM cannot create jobs or access audit logs
-    const hmCreateJob = await request(app)
-      .post('/api/v1/jobs')
-      .set('Cookie', hm.cookies)
-      .set('X-CSRF-Token', hm.csrf)
-      .send({
-        title: 'HM Blocked Job',
-        department: 'Eng',
-        description: 'Should fail 403',
-        experienceMin: 1,
-        experienceMax: 2,
-        location: 'Remote',
-      });
-    expect(hmCreateJob.status).toBe(403);
-
-    const hmAudit = await request(app).get('/api/v1/audit-logs').set('Cookie', hm.cookies);
-    expect(hmAudit.status).toBe(403);
-
-    // Create Candidate A (on Job A) and Candidate B (on Job B)
     const candA = await request(app)
       .post('/api/v1/candidates')
-      .set('Cookie', recruiter.cookies)
-      .set('X-CSRF-Token', recruiter.csrf)
+      .set('Cookie', admin.cookies)
+      .set('X-CSRF-Token', admin.csrfToken)
       .send({
         fullName: 'Candidate A',
         email: 'canda@m1.io',
         assignedJobId: jobA.body.data._id,
         stage: 'SCREENING',
       });
+    expect(candA.status).toBe(201);
+
     const candB = await request(app)
       .post('/api/v1/candidates')
-      .set('Cookie', recruiter.cookies)
-      .set('X-CSRF-Token', recruiter.csrf)
+      .set('Cookie', admin.cookies)
+      .set('X-CSRF-Token', admin.csrfToken)
       .send({
         fullName: 'Candidate B',
         email: 'candb@m1.io',
         assignedJobId: jobB.body.data._id,
         stage: 'SCREENING',
       });
+    expect(candB.status).toBe(201);
 
     const candAId = candA.body.data._id as string;
     const candBId = candB.body.data._id as string;
 
-    // HM can view Candidate A, but CANNOT view Candidate B (IDOR prevention)
-    expect((await request(app).get(`/api/v1/candidates/${candAId}`).set('Cookie', hm.cookies)).status).toBe(200);
-    expect((await request(app).get(`/api/v1/candidates/${candBId}`).set('Cookie', hm.cookies)).status).toBe(403);
+    // --- Tenant isolation (IDOR): the Org 2 admin cannot read or act on Org 1 records ---
+    expect(
+      (await request(app).get(`/api/v1/candidates/${candAId}`).set('Cookie', org2Admin.cookies)).status,
+    ).toBe(404);
+    expect(
+      (await request(app).get(`/api/v1/jobs/${jobA.body.data._id}`).set('Cookie', org2Admin.cookies)).status,
+    ).toBe(404);
+    expect(
+      (
+        await request(app)
+          .patch(`/api/v1/pipeline/candidates/${candAId}/stage`)
+          .set('Cookie', org2Admin.cookies)
+          .set('X-CSRF-Token', org2Admin.csrfToken)
+          .send({ toStage: 'SHORTLISTED' })
+      ).status,
+    ).toBe(404);
 
-    // NoSQL injection payload in query/login stripped
+    // Sanity check: the owning admin can read its own candidate.
+    expect(
+      (await request(app).get(`/api/v1/candidates/${candAId}`).set('Cookie', admin.cookies)).status,
+    ).toBe(200);
+
+    // --- NoSQL injection payload in login is rejected by request validation ---
     const nosqlLogin = await request(app)
       .post('/api/v1/auth/login')
       .send({ email: { $ne: null }, password: { $gt: '' } });
     expect(nosqlLogin.status).toBe(400);
 
-    // Mass assignment: sending role/organizationId in register body is ignored (always ADMIN of own new org)
-    const org2 = await request(app).post('/api/v1/auth/register').send({
-      organizationName: 'Matrix Org 2',
-      fullName: 'Org2 Admin',
-      email: 'admin@m2.io',
+    // --- Mass assignment: the register body cannot force a role or an organizationId ---
+    const massAssign = await request(app).post('/api/v1/auth/register').send({
+      fullName: 'Sneaky Applicant',
+      email: 'sneaky@m2.io',
       password: 'Password123',
-      organizationId: org1.body.data.user.organizationId,
+      role: 'ADMIN',
+      organizationId: admin.organizationId,
     });
-    expect(org2.status).toBe(201);
-    expect(org2.body.data.user.organizationId).not.toBe(org1.body.data.user.organizationId);
-    const org2Cookies = org2.headers['set-cookie'] as unknown as string[];
-    const org2Csrf = org2.body.data.csrfToken as string;
+    expect(massAssign.status).toBe(201);
+    expect(massAssign.body.data.user.role).toBe('USER');
+    expect(massAssign.body.data.user.organizationId).not.toBe(admin.organizationId);
 
-    // HITL Security Invariants: create PendingAction on Candidate A
+    // --- HITL security invariants: create a PendingAction on Candidate A ---
     const pending = await PendingActionModel.create({
-      organizationId: org1.body.data.user.organizationId,
+      organizationId: admin.organizationId,
       actionType: 'CHANGE_STAGE',
       targetEntityType: 'Candidate',
       targetEntityId: candAId,
       targetLabel: 'Candidate A',
-      requestedBy: recruiter.id,
+      requestedBy: admin.userId,
       reason: 'Shortlist after screen',
       expectedCurrentState: { stage: 'SCREENING', targetVersion: 0 },
       proposedChanges: { stage: 'SHORTLISTED' },
@@ -152,24 +157,24 @@ describe('Security & HITL Matrix: 4-Role RBAC, IDOR, CSRF, NoSQL Injection & App
       (await request(app).post(`/api/v1/approvals/${pending._id.toString()}/approve`).send({})).status,
     ).toBe(401);
 
-    // Viewer approval denied
+    // Applicant (USER) approval denied by RBAC
     expect(
       (
         await request(app)
           .post(`/api/v1/approvals/${pending._id.toString()}/approve`)
-          .set('Cookie', viewer.cookies)
-          .set('X-CSRF-Token', viewer.csrf)
+          .set('Cookie', applicant.cookies)
+          .set('X-CSRF-Token', applicant.csrfToken)
           .send({})
       ).status,
     ).toBe(403);
 
-    // Cross-organization approval denied
+    // Cross-organization approval denied (Org 2 admin cannot see Org 1's action)
     expect(
       (
         await request(app)
           .post(`/api/v1/approvals/${pending._id.toString()}/approve`)
-          .set('Cookie', org2Cookies)
-          .set('X-CSRF-Token', org2Csrf)
+          .set('Cookie', org2Admin.cookies)
+          .set('X-CSRF-Token', org2Admin.csrfToken)
           .send({})
       ).status,
     ).toBe(404);
@@ -177,24 +182,44 @@ describe('Security & HITL Matrix: 4-Role RBAC, IDOR, CSRF, NoSQL Injection & App
     // Reject leaves Candidate A untouched
     const rejectRes = await request(app)
       .post(`/api/v1/approvals/${pending._id.toString()}/reject`)
-      .set('Cookie', hm.cookies)
-      .set('X-CSRF-Token', hm.csrf)
+      .set('Cookie', admin.cookies)
+      .set('X-CSRF-Token', admin.csrfToken)
       .send({ reason: 'Not ready yet' });
     expect(rejectRes.status).toBe(200);
     const candAAfterReject = await CandidateModel.findById(candAId).lean();
     expect(candAAfterReject?.stage).toBe('SCREENING');
-    // Candidate B also completely untouched
+    // Candidate B is also completely untouched
     const candBAfterReject = await CandidateModel.findById(candBId).lean();
     expect(candBAfterReject?.stage).toBe('SCREENING');
 
-    // Protected field check: PendingAction with disallowed field ('role' or 'passwordHash') is rejected at execution
+    // --- Privileged/protected field defense ---
+    // The reachable guard is the proposal-creation layer: fields outside the allow-list
+    // (e.g. "role", "passwordHash") are rejected before a PendingAction is ever created.
+    await expect(
+      createCandidateUpdateProposal({
+        auth: {
+          userId: admin.userId,
+          organizationId: admin.organizationId,
+          role: 'ADMIN',
+          email: admin.email,
+          fullName: 'Matrix Org 1 Admin',
+        },
+        candidateId: candAId,
+        updates: { role: 'ADMIN', passwordHash: 'hacked' },
+        reason: 'Attempt to inject protected fields via an AI proposal',
+      }),
+    ).rejects.toMatchObject({ statusCode: 400, code: 'VALIDATION_ERROR' });
+
+    // Defense-in-depth: an action tampered directly in the database to carry protected
+    // fields must never be executed through the approval endpoint, and the candidate
+    // must remain unchanged.
     const maliciousAction = await PendingActionModel.create({
-      organizationId: org1.body.data.user.organizationId,
+      organizationId: admin.organizationId,
       actionType: 'UPDATE_CANDIDATE',
       targetEntityType: 'Candidate',
       targetEntityId: candAId,
       targetLabel: 'Candidate A',
-      requestedBy: recruiter.id,
+      requestedBy: admin.userId,
       reason: 'Tampered field test',
       expectedCurrentState: { targetVersion: 0 },
       proposedChanges: { role: 'ADMIN', passwordHash: 'hacked' },
@@ -203,9 +228,14 @@ describe('Security & HITL Matrix: 4-Role RBAC, IDOR, CSRF, NoSQL Injection & App
     });
     const blockedMalicious = await request(app)
       .post(`/api/v1/approvals/${maliciousAction._id.toString()}/approve`)
-      .set('Cookie', adminCookies)
-      .set('X-CSRF-Token', adminCsrf)
+      .set('Cookie', admin.cookies)
+      .set('X-CSRF-Token', admin.csrfToken)
       .send({});
+    // The execution layer re-validates against the allow-list before applying any change,
+    // so the tampered action is rejected and the candidate is left untouched.
     expect(blockedMalicious.status).toBe(400);
+    expect(blockedMalicious.body.code).toBe('VALIDATION_ERROR');
+    const candAAfterMalicious = await CandidateModel.findById(candAId).lean();
+    expect(candAAfterMalicious?.stage).toBe('SCREENING');
   });
 });

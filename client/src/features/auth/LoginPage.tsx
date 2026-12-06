@@ -37,9 +37,9 @@ export function LoginPage() {
   const onSubmit = async (values: LoginValues) => {
     setServerError('');
     try {
-      await login(values);
+      const user = await login(values);
       toast.success('Welcome back to HireFlow AI');
-      navigate('/dashboard');
+      navigate(user.role === 'ADMIN' ? '/dashboard' : '/applicant');
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : 'Unable to sign in';
       setServerError(msg);
@@ -54,9 +54,9 @@ export function LoginPage() {
           Access your recruitment workspace
         </h2>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          New organization?{' '}
+          New applicant?{' '}
           <Link to="/register" className="font-semibold text-[#D32A43] hover:underline">
-            Create workspace
+            Create an account
           </Link>
         </p>
 

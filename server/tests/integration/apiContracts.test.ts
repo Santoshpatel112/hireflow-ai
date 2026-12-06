@@ -4,6 +4,7 @@ import { createApp } from '../../src/app';
 import { env } from '../../src/config/env';
 import { AuditLogModel } from '../../src/modules/audit-logs/auditLog.model';
 import { UserModel } from '../../src/modules/users/user.model';
+import { loginAsAdmin } from '../helpers/testAuth';
 
 const app = createApp();
 
@@ -76,14 +77,10 @@ describe('Integration Suite: Health, Auth, Jobs CRUD, Candidates CRUD, Pipeline,
   });
 
   it('exercises full Job CRUD, Candidate CRUD, all 9 pipeline stages, live Dashboard aggregations, and append-only Audit Logs', async () => {
-    const reg = await request(app).post('/api/v1/auth/register').send({
-      organizationName: 'Full Flow Org',
-      fullName: 'Priya Admin',
-      email: 'priya@fullflow.io',
-      password: 'Password123',
-    });
-    const cookies = reg.headers['set-cookie'] as unknown as string[];
-    const csrf = reg.body.data.csrfToken as string;
+    // Administrative accounts are provisioned directly (public registration only creates USER).
+    const admin = await loginAsAdmin(app, 'Full Flow Org');
+    const cookies = admin.cookies;
+    const csrf = admin.csrfToken;
 
     // JOB negative validations
     const missingTitleJob = await request(app)
@@ -151,6 +148,8 @@ describe('Integration Suite: Health, Auth, Jobs CRUD, Candidates CRUD, Pipeline,
         experienceMax: 6,
         location: 'Remote',
         salaryRange: { min: 100000, max: 140000, currency: 'USD' },
+        // Owned by this admin so candidate stage transitions are permitted.
+        hiringManagerId: admin.userId,
       });
     expect(job1.status).toBe(201);
     const job1Id = job1.body.data._id as string;

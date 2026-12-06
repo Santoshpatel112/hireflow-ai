@@ -9,7 +9,8 @@ hireflow-ai, defitex, mern-stack, agentic-ai, groq, recruitment, applicant-track
 
 ## Features
 
-- **Authentication & RBAC**: JWT `HttpOnly` cookie sessions, double-submit CSRF protection (`X-CSRF-Token`), bcrypt password hashing, organization multi-tenancy, and 4 server-enforced roles (`ADMIN`, `RECRUITER`, `HIRING_MANAGER`, `VIEWER`).
+- **Authentication & RBAC**: JWT `HttpOnly` cookie sessions, double-submit CSRF protection (`X-CSRF-Token`), bcrypt password hashing, organization multi-tenancy, and 2 server-enforced roles (`ADMIN` recruitment administrator, `USER` job applicant).
+- **Applicant Portal**: Public applicant self-registration (always creates `USER`), explore open jobs, one-click apply (duplicate-safe per user + job), My Applications with live status, saved jobs, editable profile, resume upload/download, and an AI Career Assistant.
 - **Job Management**: Full CRUD, soft-archival, search/filter/sort/pagination, hiring manager assignment, and per-job stage analytics.
 - **Candidate Management**: Full CRUD, email normalization, deliberate duplicate detection (`409 Conflict`), private PDF/DOCX resume upload & authorized download, recruiter notes, and stage history.
 - **Recruitment Pipeline**: 9-stage drag-and-drop Kanban board (`dnd-kit`), server-validated transition matrix, optimistic UI with rollback on error, and slide-over candidate drawer.

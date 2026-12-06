@@ -55,6 +55,7 @@ export async function createJob(auth: AuthContext, input: CreateJobInput, reques
     salaryRange: input.salaryRange,
     hiringManagerId: hmObjectId,
     status: input.status,
+    closesAt: input.closesAt ? new Date(input.closesAt) : null,
     createdBy: new mongoose.Types.ObjectId(auth.userId),
   });
 
@@ -76,16 +77,23 @@ export async function listJobs(auth: AuthContext, query: ListJobsQuery) {
     organizationId: new mongoose.Types.ObjectId(auth.organizationId),
   };
 
-  if (auth.role === 'ADMIN') {
-    filter.hiringManagerId = new mongoose.Types.ObjectId(auth.userId);
-  } else if (query.hiringManagerId && mongoose.isValidObjectId(query.hiringManagerId)) {
-    filter.hiringManagerId = new mongoose.Types.ObjectId(query.hiringManagerId);
-  }
-
-  if (query.status) {
-    filter.status = query.status;
+  if (auth.role === 'USER') {
+    // Applicants may only discover published, open, non-expired jobs.
+    filter.status = 'OPEN';
+    const now = new Date();
+    filter.$and = [
+      { $or: [{ closesAt: null }, { closesAt: { $exists: false } }, { closesAt: { $gt: now } }] },
+    ];
   } else {
-    filter.status = { $ne: 'ARCHIVED' };
+    // Administrators have full visibility of every job in the organization.
+    if (query.status) {
+      filter.status = query.status;
+    } else {
+      filter.status = { $ne: 'ARCHIVED' };
+    }
+    if (query.hiringManagerId && mongoose.isValidObjectId(query.hiringManagerId)) {
+      filter.hiringManagerId = new mongoose.Types.ObjectId(query.hiringManagerId);
+    }
   }
 
   if (query.department) {
@@ -161,8 +169,13 @@ export async function getJobDetails(auth: AuthContext, jobId: string) {
     organizationId: new mongoose.Types.ObjectId(auth.organizationId),
   };
 
-  if (auth.role === 'ADMIN') {
-    filter.hiringManagerId = new mongoose.Types.ObjectId(auth.userId);
+  if (auth.role === 'USER') {
+    // Applicants may only open published, open, non-expired jobs.
+    filter.status = 'OPEN';
+    const now = new Date();
+    filter.$and = [
+      { $or: [{ closesAt: null }, { closesAt: { $exists: false } }, { closesAt: { $gt: now } }] },
+    ];
   }
 
   const job = await JobModel.findOne(filter)
@@ -260,6 +273,9 @@ export async function updateJob(
   if (input.location !== undefined) job.location = input.location;
   if (input.salaryRange !== undefined) job.salaryRange = input.salaryRange;
   if (input.status !== undefined) job.status = input.status;
+  if (input.closesAt !== undefined) {
+    job.closesAt = input.closesAt ? new Date(input.closesAt) : null;
+  }
   if (input.hiringManagerId !== undefined) {
     job.hiringManagerId = await validateHiringManager(auth.organizationId, input.hiringManagerId);
   }

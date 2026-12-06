@@ -18,7 +18,7 @@ export function CandidateDetailPage() {
   const queryClient = useQueryClient();
   const [noteText, setNoteText] = useState('');
 
-  const canEdit = user && ['ADMIN', 'RECRUITER'].includes(user.role);
+  const canEdit = user?.role === 'ADMIN';
   const canNote = user && user.role === 'ADMIN';
 
   const { data: candidate, isLoading, isError } = useQuery({
