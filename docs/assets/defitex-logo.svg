@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
+  <title id="title">DEFITEX logo</title>
+  <desc id="desc">Purple stylized D symbol, vertical divider, and DEFITEX wordmark.</desc>
+  <g fill="#260033">
+    <path d="M70 82 H270 C348 82 394 127 394 160 C394 193 348 238 270 238 H70 L116 192 H265 C302 192 324 179 324 160 C324 141 302 128 265 128 H116 Z"/>
+    <rect x="448" y="70" width="5" height="180"/>
+  </g>
+  <text x="505" y="198" fill="#260033" font-family="Arial, Helvetica, sans-serif" font-size="112" font-weight="700" letter-spacing="3">DEFITEX</text>
+</svg>

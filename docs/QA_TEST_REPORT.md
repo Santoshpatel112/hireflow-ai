@@ -16,7 +16,7 @@
 | Backend Unit | `npm --prefix server run test:unit` | 1 suite | 5 | **PASS** | Auth, CSV cleaning, Pipeline matrix, Chunking, Magic bytes |
 | Frontend Component | `npm --prefix client test` | 1 file | 6 | **PASS** | Vitest + React Testing Library |
 | Backend Integration / API | `npm run test:integration` | 2 suites | 4 | **PASS** | Health, Auth, Jobs, Candidates, GridFS, CSV, Docs, Dashboard, Audit |
-| Backend Security & HITL | `npm run test:security` | 2 suites | 4 | **PASS** | 4-role matrix, IDOR, CSRF, NoSQL injection, HITL conflicts |
+| Backend Security & HITL | `npm run test:security` | 2 suites | 4 | **PASS** | 2-role matrix, IDOR, CSRF, NoSQL injection, HITL conflicts |
 | Backend AI Evaluation | `npm run test:ai` | 2 suites | 3 | **PASS** | Controlled tools, RAG citations, prompt injection, Groq error mapping (mocked SDK) |
 | Full Server Jest Coverage | `npm --prefix server run test:coverage` | 11 suites | 21 | **PASS** | **73.12% Stmts / 51.04% Branches / 67.64% Funcs / 74.15% Lines** |
 | Real-Stack Browser E2E | `npm run test:e2e` | 1 spec | 1 (multi-step) | **PASS** | Live `mongod` + Express + Vite + Playwright Chromium across 4 viewports |

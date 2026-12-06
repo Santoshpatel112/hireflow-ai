@@ -27,7 +27,7 @@ const resumeUpload = multer({
 
 const router = Router();
 
-router.use(authenticate);
+router.use(authenticate, requireRole('ADMIN'));
 
 router.get('/', listCandidatesController);
 router.get('/:id', getCandidateController);

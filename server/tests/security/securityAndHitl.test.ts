@@ -3,6 +3,7 @@ import { createApp } from '../../src/app';
 import { createCandidateUpdateProposal } from '../../src/modules/approvals/approval.service';
 import { PendingActionModel } from '../../src/modules/approvals/pendingAction.model';
 import { CandidateModel } from '../../src/modules/candidates/candidate.model';
+import { DocumentModel } from '../../src/modules/documents/document.model';
 import { addUserAndLogin, loginAsAdmin } from '../helpers/testAuth';
 
 const app = createApp();
@@ -97,6 +98,35 @@ describe('Security & HITL Matrix: 2-Role RBAC, Tenant Isolation, CSRF, NoSQL Inj
     const candAId = candA.body.data._id as string;
     const candBId = candB.body.data._id as string;
 
+    expect(
+      (await request(app).get('/api/v1/candidates').set('Cookie', applicant.cookies)).status,
+    ).toBe(403);
+    expect(
+      (await request(app).get(`/api/v1/candidates/${candAId}`).set('Cookie', applicant.cookies))
+        .status,
+    ).toBe(403);
+    expect(
+      (
+        await request(app)
+          .get(`/api/v1/candidates/${candAId}/resume`)
+          .set('Cookie', applicant.cookies)
+      ).status,
+    ).toBe(403);
+
+    const privateDocument = await DocumentModel.create({
+      organizationId: admin.organizationId,
+      title: 'Private Org Policy',
+      originalFileName: 'policy.txt',
+      mimeType: 'text/plain',
+      sizeBytes: 4,
+      storageKey: 'orgs/private/policy.txt',
+      category: 'POLICY',
+      status: 'INDEXED',
+      chunkCount: 0,
+      embeddingModel: 'Xenova/all-MiniLM-L6-v2',
+      uploadedBy: admin.userId,
+    });
+
     // --- Tenant isolation (IDOR): the Org 2 admin cannot read or act on Org 1 records ---
     expect(
       (await request(app).get(`/api/v1/candidates/${candAId}`).set('Cookie', org2Admin.cookies)).status,
@@ -104,6 +134,21 @@ describe('Security & HITL Matrix: 2-Role RBAC, Tenant Isolation, CSRF, NoSQL Inj
     expect(
       (await request(app).get(`/api/v1/jobs/${jobA.body.data._id}`).set('Cookie', org2Admin.cookies)).status,
     ).toBe(404);
+    expect(
+      (await request(app).get(`/api/v1/documents/${privateDocument._id}`).set('Cookie', org2Admin.cookies))
+        .status,
+    ).toBe(404);
+    expect(
+      (
+        await request(app)
+          .get(`/api/v1/documents/${privateDocument._id}/download`)
+          .set('Cookie', org2Admin.cookies)
+      ).status,
+    ).toBe(404);
+    expect(
+      (await request(app).get(`/api/v1/documents/${privateDocument._id}`).set('Cookie', applicant.cookies))
+        .status,
+    ).toBe(403);
     expect(
       (
         await request(app)

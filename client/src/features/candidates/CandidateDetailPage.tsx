@@ -10,6 +10,7 @@ import { EmptyState, Skeleton } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
 import { apiRequest, ApiError, getApiUrl } from '@/lib/api';
+import { formatDateTime } from '@/lib/utils';
 import { Candidate, STAGE_LABELS } from '@/types/domain';
 
 export function CandidateDetailPage() {
@@ -244,7 +245,7 @@ export function CandidateDetailPage() {
                         {typeof n.authorId === 'object' && n.authorId?.fullName
                           ? n.authorId.fullName
                           : 'Team Member'}{' '}
-                        • {new Date(n.createdAt).toLocaleString()}
+                        • {formatDateTime(n.createdAt)}
                       </p>
                     </div>
                   ))
@@ -274,7 +275,7 @@ export function CandidateDetailPage() {
                   {typeof h.changedBy === 'object' && h.changedBy?.fullName
                     ? h.changedBy.fullName
                     : 'System'}{' '}
-                  • {new Date(h.changedAt).toLocaleString()}
+                  • {formatDateTime(h.changedAt)}
                 </p>
               </div>
             ))}

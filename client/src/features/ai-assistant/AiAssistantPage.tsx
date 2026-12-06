@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -21,7 +21,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
 import { apiRequest, ApiError } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { cn, formatTime } from '@/lib/utils';
 import { PendingAction, StructuredAgentResponse } from '@/types/domain';
 
 interface ConversationSummary {
@@ -59,6 +59,12 @@ export function AiAssistantPage() {
   const [inputMessage, setInputMessage] = useState('');
   const [chatError, setChatError] = useState('');
   const [resolvedActions, setResolvedActions] = useState<Record<string, string>>({});
+  const pendingRequestRef = useRef<{
+    message: string;
+    clientRequestId: string;
+    conversationId?: string;
+  } | null>(null);
+  const sendingRef = useRef(false);
 
   useEffect(() => {
     const promptParam = searchParams.get('prompt');
@@ -101,7 +107,11 @@ export function AiAssistantPage() {
   });
 
   const sendMutation = useMutation({
-    mutationFn: async (message: string) =>
+    mutationFn: async (request: {
+      message: string;
+      clientRequestId: string;
+      conversationId: string;
+    }) =>
       (
         await apiRequest<{
           conversationId: string;
@@ -111,8 +121,9 @@ export function AiAssistantPage() {
         }>('/ai/chat', {
           method: 'POST',
           body: JSON.stringify({
-            conversationId: activeConvId ?? undefined,
-            message,
+            conversationId: request.conversationId,
+            clientRequestId: request.clientRequestId,
+            message: request.message,
           }),
         })
       ).data,
@@ -121,6 +132,8 @@ export function AiAssistantPage() {
     },
     onSuccess: (res) => {
       setInputMessage('');
+      pendingRequestRef.current = null;
+      sendingRef.current = false;
       setActiveConvId(res.conversationId);
       void queryClient.invalidateQueries({ queryKey: ['ai', 'conversations'] });
       void queryClient.invalidateQueries({ queryKey: ['ai', 'conversation', res.conversationId] });
@@ -130,6 +143,7 @@ export function AiAssistantPage() {
       const msg = err instanceof ApiError ? err.message : 'AI service error';
       setChatError(msg);
       toast.error(msg);
+      sendingRef.current = false;
     },
   });
 
@@ -162,10 +176,43 @@ export function AiAssistantPage() {
     },
   });
 
-  const handleSend = (text?: string) => {
+  const handleSend = async (text?: string) => {
     const msg = (text ?? inputMessage).trim();
-    if (!msg || sendMutation.isPending) return;
-    sendMutation.mutate(msg);
+    if (!msg || sendMutation.isPending || sendingRef.current) return;
+    const retrying =
+      sendMutation.isError && pendingRequestRef.current?.message === msg;
+    if (sendMutation.isError && pendingRequestRef.current && !retrying) return;
+
+    let pending =
+      retrying && pendingRequestRef.current
+        ? pendingRequestRef.current
+        : {
+            message: msg,
+            clientRequestId: crypto.randomUUID(),
+            conversationId: activeConvId ?? undefined,
+          };
+    pendingRequestRef.current = pending;
+    setInputMessage(msg);
+    setChatError('');
+    sendingRef.current = true;
+
+    try {
+      if (!pending.conversationId) {
+        const conversation = await newConvMutation.mutateAsync();
+        pending = { ...pending, conversationId: conversation._id };
+        pendingRequestRef.current = pending;
+      }
+      const conversationId = pending.conversationId;
+      if (!conversationId) throw new Error('Conversation could not be created.');
+      setActiveConvId(conversationId);
+      sendMutation.mutate({
+        ...pending,
+        conversationId,
+      });
+    } catch (error) {
+      setChatError(error instanceof ApiError ? error.message : 'Unable to start a conversation.');
+      sendingRef.current = false;
+    }
   };
 
   return (
@@ -430,7 +477,7 @@ export function AiAssistantPage() {
                           </div>
                           <div>
                             <span className="text-[var(--text-muted)]">Expires:</span>{' '}
-                            <strong>{new Date(action.expiresAt).toLocaleTimeString()}</strong>
+                            <strong>{formatTime(action.expiresAt)}</strong>
                           </div>
                           {action.actionType === 'CHANGE_STAGE' ? (
                             <div className="sm:col-span-2">
@@ -515,12 +562,23 @@ export function AiAssistantPage() {
             value={inputMessage}
             onChange={(e) => setInputMessage(e.target.value)}
             placeholder="Ask about candidate notice periods, skills, policies, or propose a stage move..."
-            disabled={sendMutation.isPending}
+            disabled={sendMutation.isPending || Boolean(sendMutation.isError)}
           />
-          <Button type="submit" disabled={sendMutation.isPending || !inputMessage.trim()}>
-            <Send className="h-4 w-4" />
-            Send
-          </Button>
+          {sendMutation.isError ? (
+            <Button
+              type="button"
+              onClick={() => void handleSend(pendingRequestRef.current?.message)}
+              disabled={!pendingRequestRef.current}
+            >
+              <Send className="h-4 w-4" />
+              Retry
+            </Button>
+          ) : (
+            <Button type="submit" disabled={sendMutation.isPending || !inputMessage.trim()}>
+              <Send className="h-4 w-4" />
+              Send
+            </Button>
+          )}
         </form>
       </Card>
     </div>

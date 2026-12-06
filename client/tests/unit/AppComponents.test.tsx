@@ -18,6 +18,9 @@ import { DocumentsPage } from '../../src/features/documents/DocumentsPage';
 import { JobDetailPage } from '../../src/features/jobs/JobDetailPage';
 import { JobsPage } from '../../src/features/jobs/JobsPage';
 import { SettingsPage } from '../../src/features/settings/SettingsPage';
+import { JobApplicationModal } from '../../src/features/applicant/JobApplicationModal';
+import { ApplicantDashboardPage } from '../../src/features/applicant/ApplicantDashboardPage';
+import { formatDate, formatDateTime } from '../../src/lib/utils';
 
 const mockLogin = vi.fn();
 const mockUser = {
@@ -77,6 +80,109 @@ describe('HireFlow AI Frontend Unit & Component Suite', () => {
     HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
       this.open = false;
     });
+  });
+
+  it('formats valid dates and safely handles missing or invalid values', () => {
+    const isoDate = '2026-12-01T10:00:00.000Z';
+
+    expect(formatDate(isoDate)).toBe(new Date(isoDate).toLocaleDateString());
+    expect(formatDateTime(isoDate)).toBe(new Date(isoDate).toLocaleString());
+    expect(formatDate(null)).toBe('Date unavailable');
+    expect(formatDateTime(undefined)).toBe('Date unavailable');
+    expect(formatDate('not-a-date')).toBe('Date unavailable');
+  });
+
+  it('does not submit a job application until all required fields and a resume are provided', async () => {
+    mockApiRequest.mockResolvedValue({ data: {} });
+    const user = userEvent.setup();
+    renderWithProviders(
+      <JobApplicationModal
+        job={{
+          _id: 'job-1',
+          title: 'Product Engineer',
+          department: 'Engineering',
+          description: 'Build product features.',
+          requiredSkills: ['React'],
+          experienceMin: 1,
+          experienceMax: 5,
+          employmentType: 'FULL_TIME',
+          location: 'Remote',
+          salaryRange: { min: 70_000, max: 110_000, currency: 'USD' },
+          status: 'OPEN',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }}
+        open
+        onClose={vi.fn()}
+        onSubmitted={vi.fn()}
+      />,
+    );
+
+    expect(mockApiRequest).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Submit Application' }));
+
+    expect(await screen.findByText('Enter a valid phone number')).toBeInTheDocument();
+    expect(screen.getByText('Resume is mandatory')).toBeInTheDocument();
+    expect(mockApiRequest).not.toHaveBeenCalled();
+  });
+
+  it('filters applicant dashboard applications interactively using real summary and application responses', async () => {
+    mockApiRequest.mockImplementation(async (path: string) => {
+      if (path.startsWith('/applications/summary')) {
+        return {
+          data: {
+            total: 2,
+            byStatus: { APPLIED: 1, SHORTLISTED: 1 },
+            active: 2,
+            interviews: 0,
+            selected: 0,
+            rejected: 0,
+            trend: [{ date: '2026-12-01', count: 2 }],
+            trendRangeDays: 30,
+            recentApplications: [],
+          },
+        };
+      }
+      if (path === '/applications/mine') {
+        return {
+          data: [
+            {
+              _id: 'app-1',
+              status: 'APPLIED',
+              appliedAt: '2026-12-01T10:00:00.000Z',
+              statusHistory: [],
+              jobId: { _id: 'job-1', title: 'Applied Engineer' },
+            },
+            {
+              _id: 'app-2',
+              status: 'SHORTLISTED',
+              appliedAt: '2026-12-02T10:00:00.000Z',
+              statusHistory: [],
+              interviewSchedule: { date: 'invalid-date', duration: 30 },
+              jobId: { _id: 'job-2', title: 'Shortlisted Engineer' },
+            },
+          ],
+        };
+      }
+      return { data: [] };
+    });
+
+    const user = userEvent.setup();
+    renderWithProviders(<ApplicantDashboardPage />);
+    expect(await screen.findByText('Applied Engineer')).toBeInTheDocument();
+    expect(screen.getByText('No upcoming interviews')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Activity' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: 'Status' }));
+    expect(screen.getByRole('button', { name: 'Status' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: /Shortlisted/ }));
+    expect(await screen.findByText('Shortlisted Engineer')).toBeInTheDocument();
+    expect(screen.queryByText('Applied Engineer')).not.toBeInTheDocument();
   });
 
   it('renders LoginPage and validates/submits credentials', async () => {
@@ -375,6 +481,16 @@ describe('HireFlow AI Frontend Unit & Component Suite', () => {
               sources: [{ type: 'candidate', recordId: 'c1', label: 'Rahul Sharma', field: 'stage', value: 'SCREENING' }],
               proposedActions: [],
             },
+          },
+        };
+      }
+      if (path === '/ai/conversations' && opts?.method === 'POST') {
+        return {
+          data: {
+            _id: 'conv-1',
+            title: 'Pipeline summary',
+            updatedAt: new Date().toISOString(),
+            messages: [],
           },
         };
       }

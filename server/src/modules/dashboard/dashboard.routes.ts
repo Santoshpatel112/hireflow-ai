@@ -9,6 +9,7 @@ import { CANDIDATE_STAGES, CandidateModel } from '../candidates/candidate.model'
 import { CsvImportJobModel } from '../csv-import/csvImport.model';
 import { DocumentModel } from '../documents/document.model';
 import { JobModel } from '../jobs/job.model';
+import { APPLICATION_STATUSES, ApplicationModel } from '../applications/application.model';
 
 const router = Router();
 router.use(authenticate, requireRole('ADMIN'));
@@ -29,6 +30,11 @@ router.get('/overview', async (req: Request, res: Response, next: NextFunction) 
     // ADMIN sees all candidates
 
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const requestedRange = Number(req.query.rangeDays);
+    const applicationRangeDays = [7, 30, 90].includes(requestedRange) ? requestedRange : 30;
+    const applicationTrendStart = new Date(
+      Date.now() - applicationRangeDays * 24 * 60 * 60 * 1000,
+    );
 
     const [
       stageCountsAgg,
@@ -39,6 +45,13 @@ router.get('/overview', async (req: Request, res: Response, next: NextFunction) 
       pendingApprovals,
       recentActivity,
       recentImports,
+      applicationStatusAgg,
+      applicationTrendAgg,
+      applicationJobAgg,
+      applicationTotal,
+      applicationsToday,
+      applicationsThisWeek,
+      recentApplications,
     ] = await Promise.all([
       CandidateModel.aggregate<{ _id: string; count: number }>([
         { $match: candidateFilter },
@@ -90,6 +103,37 @@ router.get('/overview', async (req: Request, res: Response, next: NextFunction) 
         .limit(5)
         .select('fileName status summary createdAt')
         .lean(),
+      ApplicationModel.aggregate<{ _id: string; count: number }>([
+        { $match: { organizationId: orgId } },
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ]),
+      ApplicationModel.aggregate<{ _id: string; count: number }>([
+        { $match: { organizationId: orgId, appliedAt: { $gte: applicationTrendStart } } },
+        { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$appliedAt' } }, count: { $sum: 1 } } },
+        { $sort: { _id: 1 } },
+      ]),
+      ApplicationModel.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
+        { $match: { organizationId: orgId } },
+        { $group: { _id: '$jobId', count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+        { $limit: 8 },
+      ]),
+      ApplicationModel.countDocuments({ organizationId: orgId }),
+      ApplicationModel.countDocuments({
+        organizationId: orgId,
+        appliedAt: { $gte: new Date(new Date().setHours(0, 0, 0, 0)) },
+      }),
+      ApplicationModel.countDocuments({
+        organizationId: orgId,
+        appliedAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
+      }),
+      ApplicationModel.find({ organizationId: orgId })
+        .sort({ appliedAt: -1 })
+        .limit(6)
+        .select('-resume.storageKey')
+        .populate('jobId', 'title department')
+        .populate('candidateId', 'fullName email phone experienceYears skills noticePeriodDays')
+        .lean(),
     ]);
 
     const stageMap = new Map(stageCountsAgg.map((s) => [s._id, s.count]));
@@ -131,6 +175,18 @@ router.get('/overview', async (req: Request, res: Response, next: NextFunction) 
       stage,
       count: stageMap.get(stage) ?? 0,
     }));
+    const applicationStatusMap = new Map(
+      applicationStatusAgg.map((row) => [row._id, row.count]),
+    );
+    const applicationStatusDistribution = APPLICATION_STATUSES.map((status) => ({
+      status,
+      count: applicationStatusMap.get(status) ?? 0,
+    }));
+    const applicationJobDistribution = applicationJobAgg.map((row) => ({
+      jobId: row._id.toString(),
+      title: jobTitleMap.get(row._id.toString()) ?? 'Unknown Job',
+      count: row.count,
+    }));
 
     sendSuccess(res, {
       kpis: {
@@ -142,6 +198,16 @@ router.get('/overview', async (req: Request, res: Response, next: NextFunction) 
         offersReleased: offered,
         hiredCandidates: hired,
         rejectedCandidates: rejected,
+        totalApplications: applicationTotal,
+        applicationsToday,
+        applicationsThisWeek,
+        underReviewApplications: applicationStatusMap.get('UNDER_REVIEW') ?? 0,
+        shortlistedApplications: applicationStatusMap.get('SHORTLISTED') ?? 0,
+        interviewApplications:
+          (applicationStatusMap.get('INTERVIEW_SCHEDULED') ?? 0) +
+          (applicationStatusMap.get('INTERVIEW_COMPLETED') ?? 0),
+        selectedApplications: applicationStatusMap.get('SELECTED') ?? 0,
+        rejectedApplications: applicationStatusMap.get('REJECTED') ?? 0,
       },
       charts: {
         stageDistribution,
@@ -150,10 +216,18 @@ router.get('/overview', async (req: Request, res: Response, next: NextFunction) 
           date: a._id,
           count: a.count,
         })),
+        applicationTrend: applicationTrendAgg.map((a) => ({
+          date: a._id,
+          count: a.count,
+        })),
+        applicationRangeDays,
+        applicationStatusDistribution,
+        applicationJobDistribution,
         jobDistribution,
       },
       lists: {
         recentCandidates,
+        recentApplications,
         openJobs,
         pendingApprovals,
         recentActivity,

@@ -10,6 +10,7 @@ import { EmptyState, Skeleton } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
 import { apiRequest, ApiError } from '@/lib/api';
+import { formatDateTime } from '@/lib/utils';
 import { PendingAction } from '@/types/domain';
 
 const STATUS_TABS = [
@@ -146,8 +147,8 @@ export function ApprovalsPage() {
                       <p className="mt-1 text-xs text-[var(--text-muted)]">
                         Candidate ID: <span className="font-mono">{action.targetEntityId}</span> •
                         Requested by <strong>{requesterName}</strong> • Created{' '}
-                        {new Date(action.createdAt).toLocaleString()} • Expires{' '}
-                        {new Date(action.expiresAt).toLocaleString()}
+                        {formatDateTime(action.createdAt)} • Expires{' '}
+                        {formatDateTime(action.expiresAt)}
                       </p>
                     </div>
                   </div>
@@ -221,7 +222,7 @@ export function ApprovalsPage() {
                     <p className="text-xs text-[var(--text-muted)]">
                       {reviewerName ? `Reviewed by ${reviewerName}` : 'System status update'}
                       {action.reviewedAt
-                        ? ` at ${new Date(action.reviewedAt).toLocaleString()}`
+                        ? ` at ${formatDateTime(action.reviewedAt)}`
                         : ''}
                       {action.reviewNote ? ` — "${action.reviewNote}"` : ''}
                     </p>

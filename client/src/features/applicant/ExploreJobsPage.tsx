@@ -17,6 +17,7 @@ import { EmptyState, Skeleton } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
 import { apiRequest, ApiError } from '@/lib/api';
 import { Application, Job, PaginationMeta, SavedJob } from '@/types/domain';
+import { JobApplicationModal } from './JobApplicationModal';
 
 function jobIdOf(value: Application['jobId']): string {
   if (typeof value === 'object' && value) return value._id;
@@ -27,6 +28,7 @@ export function ExploreJobsPage() {
   const queryClient = useQueryClient();
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
+  const [applicationJob, setApplicationJob] = useState<Job | null>(null);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['jobs', q, page],
@@ -64,28 +66,6 @@ export function ExploreJobsPage() {
     void queryClient.invalidateQueries({ queryKey: ['applicant', 'saved-jobs'] });
     void queryClient.invalidateQueries({ queryKey: ['jobs'] });
   };
-
-  const applyMutation = useMutation({
-    mutationFn: (jobId: string) =>
-      apiRequest('/applications', { method: 'POST', body: JSON.stringify({ jobId }) }),
-    onSuccess: () => {
-      toast.success('Application submitted successfully');
-      invalidateApplicantData();
-    },
-    onError: (err) => {
-      if (err instanceof ApiError && err.code === 'DUPLICATE_RECORD') {
-        toast.info('You have already applied for this job');
-        invalidateApplicantData();
-        return;
-      }
-      if (err instanceof ApiError && err.status === 404) {
-        toast.error('This job is no longer open for applications');
-        invalidateApplicantData();
-        return;
-      }
-      toast.error(err instanceof ApiError ? err.message : 'Failed to submit application');
-    },
-  });
 
   const saveMutation = useMutation({
     mutationFn: ({ jobId, save }: { jobId: string; save: boolean }) =>
@@ -199,6 +179,14 @@ export function ExploreJobsPage() {
                         ))}
                       </div>
                     )}
+                    {applicationJob && (
+                      <JobApplicationModal
+                        job={applicationJob}
+                        open
+                        onClose={() => setApplicationJob(null)}
+                        onSubmitted={invalidateApplicantData}
+                      />
+                    )}
                   </div>
 
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -215,8 +203,7 @@ export function ExploreJobsPage() {
                     ) : (
                       <Button
                         size="sm"
-                        onClick={() => applyMutation.mutate(job._id)}
-                        disabled={applyMutation.isPending}
+                        onClick={() => setApplicationJob(job)}
                       >
                         Apply Now
                       </Button>

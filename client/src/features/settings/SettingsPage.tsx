@@ -209,9 +209,7 @@ export function SettingsPage() {
                           className="h-9 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 text-xs"
                         >
                           <option value="ADMIN">ADMIN</option>
-                          <option value="ADMIN">ADMIN</option>
                           <option value="USER">USER</option>
-                          
                         </select>
                       </td>
                       <td className="py-3 pr-4">
@@ -282,8 +280,6 @@ export function SettingsPage() {
             >
               <option value="ADMIN">ADMIN</option>
               <option value="USER">USER</option>
-              
-              <option value="ADMIN">ADMIN</option>
             </select>
           </div>
           <div className="flex justify-end gap-2 pt-2">

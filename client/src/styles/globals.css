@@ -60,3 +60,41 @@ dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
 }
+
+@keyframes hireflow-assistant-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes hireflow-assistant-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ai-assistant-float {
+  animation: hireflow-assistant-float 3.5s ease-in-out infinite;
+}
+
+.ai-assistant-panel-enter {
+  animation: hireflow-assistant-panel-enter 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-assistant-float,
+  .ai-assistant-panel-enter {
+    animation: none;
+  }
+}

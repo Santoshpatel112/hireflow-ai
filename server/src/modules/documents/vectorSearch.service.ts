@@ -31,7 +31,7 @@ export function cosineSimilarity(a: number[], b: number[]): number {
 }
 
 const MAX_LOCAL_FALLBACK_CHUNKS = 2000;
-const MIN_SIMILARITY_SCORE = 0.2;
+const MIN_SIMILARITY_SCORE = 0.35;
 
 export async function semanticSearchDocuments(params: {
   organizationId: string;
@@ -43,13 +43,16 @@ export async function semanticSearchDocuments(params: {
   retrievalMode: 'atlas' | 'local_cosine_fallback';
 }> {
   const topK = Math.min(Math.max(params.topK ?? 5, 1), 10);
+  if (params.documentId && !mongoose.isValidObjectId(params.documentId)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid document ID');
+  }
   const queryEmbedding = await embedText(params.query);
   const orgObjectId = new mongoose.Types.ObjectId(params.organizationId);
 
   if (env.VECTOR_SEARCH_ENABLED) {
     try {
       const filter: Record<string, unknown> = { organizationId: orgObjectId };
-      if (params.documentId && mongoose.isValidObjectId(params.documentId)) {
+      if (params.documentId) {
         filter.documentId = new mongoose.Types.ObjectId(params.documentId);
       }
 
@@ -85,13 +88,14 @@ export async function semanticSearchDocuments(params: {
       const docs = await DocumentModel.find({
         _id: { $in: docIds },
         organizationId: orgObjectId,
+        status: 'INDEXED',
       })
         .select('title')
         .lean();
       const titleMap = new Map(docs.map((d) => [d._id.toString(), d.title]));
 
       const results: RetrievedChunkResult[] = agg
-        .filter((a) => a.score >= MIN_SIMILARITY_SCORE)
+        .filter((a) => titleMap.has(a.documentId.toString()) && a.score >= MIN_SIMILARITY_SCORE)
         .map((a) => ({
           chunkId: a.chunkId,
           documentId: a.documentId.toString(),
@@ -103,18 +107,14 @@ export async function semanticSearchDocuments(params: {
         }));
 
       return { results, retrievalMode: 'atlas' };
-    } catch (err) {
-      throw new AppError(
-        503,
-        'VECTOR_SEARCH_ERROR',
-        `Atlas Vector Search failed: ${err instanceof Error ? err.message : 'Unknown error'}`,
-      );
+    } catch {
+      throw new AppError(503, 'VECTOR_SEARCH_ERROR', 'Atlas Vector Search failed');
     }
   }
 
   // Clearly flagged bounded local development cosine fallback
   const chunkFilter: Record<string, unknown> = { organizationId: orgObjectId };
-  if (params.documentId && mongoose.isValidObjectId(params.documentId)) {
+  if (params.documentId) {
     chunkFilter.documentId = new mongoose.Types.ObjectId(params.documentId);
   }
 

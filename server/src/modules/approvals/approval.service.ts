@@ -6,7 +6,11 @@ import { CandidateModel, CandidateStage } from '../candidates/candidate.model';
 import { JobModel } from '../jobs/job.model';
 import { createNotification } from '../notifications/notification.service';
 import { isTransitionAllowed, transitionCandidateStage } from '../pipeline/pipeline.service';
-import { PendingActionModel, PendingActionStatus } from './pendingAction.model';
+import {
+  IPendingAction,
+  PendingActionModel,
+  PendingActionStatus,
+} from './pendingAction.model';
 
 export const ALLOWED_CANDIDATE_UPDATE_FIELDS = new Set([
   'skills',
@@ -20,6 +24,42 @@ export const ALLOWED_CANDIDATE_UPDATE_FIELDS = new Set([
 
 const DEFAULT_EXPIRY_MS = 15 * 60 * 1000;
 
+function getCreationIdempotencyKey(params: {
+  auth: AuthContext;
+  clientRequestId?: string;
+  candidateId: string;
+  actionType: 'CHANGE_STAGE' | 'UPDATE_CANDIDATE';
+}): string | undefined {
+  if (!params.clientRequestId) return undefined;
+  return [
+    params.auth.organizationId,
+    params.auth.userId,
+    params.clientRequestId,
+    params.actionType,
+    params.candidateId,
+  ].join(':');
+}
+
+async function createPendingActionWithKey(
+  create: () => Promise<IPendingAction>,
+  creationIdempotencyKey?: string,
+): Promise<IPendingAction> {
+  try {
+    return await create();
+  } catch (err) {
+    const isDuplicateKey =
+      typeof err === 'object' &&
+      err !== null &&
+      'code' in err &&
+      err.code === 11000;
+    if (isDuplicateKey && creationIdempotencyKey) {
+      const existing = await PendingActionModel.findOne({ creationIdempotencyKey });
+      if (existing) return existing;
+    }
+    throw err;
+  }
+}
+
 export async function createStageChangeProposal(params: {
   auth: AuthContext;
   candidateId: string;
@@ -28,9 +68,21 @@ export async function createStageChangeProposal(params: {
   conversationId?: string | null;
   expiresInMs?: number;
   requestId?: string;
+  clientRequestId?: string;
 }) {
   if (!mongoose.isValidObjectId(params.candidateId)) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Invalid candidate ID');
+  }
+
+  const creationIdempotencyKey = getCreationIdempotencyKey({
+    auth: params.auth,
+    clientRequestId: params.clientRequestId,
+    candidateId: params.candidateId,
+    actionType: 'CHANGE_STAGE',
+  });
+  if (creationIdempotencyKey) {
+    const existing = await PendingActionModel.findOne({ creationIdempotencyKey });
+    if (existing) return existing.toObject();
   }
 
   const candidate = await CandidateModel.findOne({
@@ -51,27 +103,32 @@ export async function createStageChangeProposal(params: {
     );
   }
 
-  const action = await PendingActionModel.create({
-    organizationId: new mongoose.Types.ObjectId(params.auth.organizationId),
-    conversationId: params.conversationId
-      ? new mongoose.Types.ObjectId(params.conversationId)
-      : null,
-    actionType: 'CHANGE_STAGE',
-    targetEntityType: 'Candidate',
-    targetEntityId: candidate._id,
-    targetLabel: candidate.fullName,
-    requestedBy: new mongoose.Types.ObjectId(params.auth.userId),
-    reason: params.reason,
-    expectedCurrentState: {
-      stage: candidate.stage,
-      targetVersion: candidate.__v,
-    },
-    proposedChanges: {
-      stage: params.toStage,
-    },
-    status: 'PENDING',
-    expiresAt: new Date(Date.now() + (params.expiresInMs ?? DEFAULT_EXPIRY_MS)),
-  });
+  const action = await createPendingActionWithKey(
+    () =>
+      PendingActionModel.create({
+        organizationId: new mongoose.Types.ObjectId(params.auth.organizationId),
+        conversationId: params.conversationId
+          ? new mongoose.Types.ObjectId(params.conversationId)
+          : null,
+        actionType: 'CHANGE_STAGE',
+        targetEntityType: 'Candidate',
+        targetEntityId: candidate._id,
+        targetLabel: candidate.fullName,
+        requestedBy: new mongoose.Types.ObjectId(params.auth.userId),
+        reason: params.reason,
+        expectedCurrentState: {
+          stage: candidate.stage,
+          targetVersion: candidate.__v,
+        },
+        proposedChanges: {
+          stage: params.toStage,
+        },
+        status: 'PENDING',
+        expiresAt: new Date(Date.now() + (params.expiresInMs ?? DEFAULT_EXPIRY_MS)),
+        ...(creationIdempotencyKey ? { creationIdempotencyKey } : {}),
+      }),
+    creationIdempotencyKey,
+  );
 
   await recordAuditLog({
     organizationId: params.auth.organizationId,
@@ -100,9 +157,21 @@ export async function createCandidateUpdateProposal(params: {
   conversationId?: string | null;
   expiresInMs?: number;
   requestId?: string;
+  clientRequestId?: string;
 }) {
   if (!mongoose.isValidObjectId(params.candidateId)) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Invalid candidate ID');
+  }
+
+  const creationIdempotencyKey = getCreationIdempotencyKey({
+    auth: params.auth,
+    clientRequestId: params.clientRequestId,
+    candidateId: params.candidateId,
+    actionType: 'UPDATE_CANDIDATE',
+  });
+  if (creationIdempotencyKey) {
+    const existing = await PendingActionModel.findOne({ creationIdempotencyKey });
+    if (existing) return existing.toObject();
   }
 
   const sanitizedUpdates: Record<string, unknown> = {};
@@ -157,22 +226,27 @@ export async function createCandidateUpdateProposal(params: {
       curVal instanceof mongoose.Types.ObjectId ? curVal.toString() : curVal ?? null;
   }
 
-  const action = await PendingActionModel.create({
-    organizationId: new mongoose.Types.ObjectId(params.auth.organizationId),
-    conversationId: params.conversationId
-      ? new mongoose.Types.ObjectId(params.conversationId)
-      : null,
-    actionType: 'UPDATE_CANDIDATE',
-    targetEntityType: 'Candidate',
-    targetEntityId: candidate._id,
-    targetLabel: candidate.fullName,
-    requestedBy: new mongoose.Types.ObjectId(params.auth.userId),
-    reason: params.reason,
-    expectedCurrentState,
-    proposedChanges: sanitizedUpdates,
-    status: 'PENDING',
-    expiresAt: new Date(Date.now() + (params.expiresInMs ?? DEFAULT_EXPIRY_MS)),
-  });
+  const action = await createPendingActionWithKey(
+    () =>
+      PendingActionModel.create({
+        organizationId: new mongoose.Types.ObjectId(params.auth.organizationId),
+        conversationId: params.conversationId
+          ? new mongoose.Types.ObjectId(params.conversationId)
+          : null,
+        actionType: 'UPDATE_CANDIDATE',
+        targetEntityType: 'Candidate',
+        targetEntityId: candidate._id,
+        targetLabel: candidate.fullName,
+        requestedBy: new mongoose.Types.ObjectId(params.auth.userId),
+        reason: params.reason,
+        expectedCurrentState,
+        proposedChanges: sanitizedUpdates,
+        status: 'PENDING',
+        expiresAt: new Date(Date.now() + (params.expiresInMs ?? DEFAULT_EXPIRY_MS)),
+        ...(creationIdempotencyKey ? { creationIdempotencyKey } : {}),
+      }),
+    creationIdempotencyKey,
+  );
 
   await recordAuditLog({
     organizationId: params.auth.organizationId,

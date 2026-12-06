@@ -8,7 +8,7 @@
 ## 1. Acceptance Criteria Checklist
 
 - [x] Authentication & `HttpOnly` cookie sessions + CSRF work (`auth.test.ts`, `apiContracts.test.ts`, `hireflow.spec.ts`)
-- [x] Role-based authorization (`ADMIN`, `RECRUITER`, `HIRING_MANAGER`, `VIEWER`) enforced server-side (`securityAndHitl.test.ts`, `hireflow.spec.ts`)
+- [x] Role-based authorization (`ADMIN` and applicant `USER`) enforced server-side (`securityAndHitl.test.ts`)
 - [x] Jobs CRUD, search, filter, sort, pagination, archive work (`apiContracts.test.ts`, `hireflow.spec.ts`)
 - [x] Candidates CRUD, duplicate detection, private GridFS resumes, notes work (`apiContracts.test.ts`, `hireflow.spec.ts`)
 - [x] Recruitment Pipeline 9-stage Kanban, transition validation, and `stageHistory` work (`apiContracts.test.ts`, `hireflow.spec.ts`)

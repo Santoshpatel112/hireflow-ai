@@ -142,7 +142,15 @@ describe('Security, RBAC, Stale-State Conflict & AI Safeguards', () => {
             message: {
               content: JSON.stringify({
                 answer: 'Proposed moving Ananya Iyer to SCREENING.',
-                sources: [{ type: 'candidate', recordId: candidateId, label: 'Ananya Iyer' }],
+                sources: [
+                  {
+                    type: 'candidate',
+                    recordId: candidateId,
+                    label: 'Ananya Iyer',
+                    field: 'stage',
+                    value: 'APPLIED',
+                  },
+                ],
                 confidence: 'high',
                 insufficientEvidence: false,
               }),
@@ -159,7 +167,10 @@ describe('Security, RBAC, Stale-State Conflict & AI Safeguards', () => {
       .post('/api/v1/ai/chat')
       .set('Cookie', cookies)
       .set('X-CSRF-Token', csrf)
-      .send({ message: 'Move Ananya to screening' });
+      .send({
+        message: 'Move Ananya to screening',
+        clientRequestId: '00000000-0000-4000-8000-000000000002',
+      });
 
     const pendingActionId = chatRes.body.data.proposedActions[0]._id as string;
 
@@ -248,7 +259,10 @@ describe('Security, RBAC, Stale-State Conflict & AI Safeguards', () => {
       .post('/api/v1/ai/chat')
       .set('Cookie', cookies)
       .set('X-CSRF-Token', csrf)
-      .send({ message: 'How many rounds?' });
+      .send({
+        message: 'How many rounds?',
+        clientRequestId: '00000000-0000-4000-8000-000000000003',
+      });
 
     expect(chatRes.status).toBe(200);
     expect(capturedToolResult).toContain('<untrusted_document_chunk');
@@ -267,7 +281,10 @@ describe('Security, RBAC, Stale-State Conflict & AI Safeguards', () => {
       .post('/api/v1/ai/chat')
       .set('Cookie', cookies)
       .set('X-CSRF-Token', csrf)
-      .send({ message: 'Test rate limit' });
+      .send({
+        message: 'Test rate limit',
+        clientRequestId: '00000000-0000-4000-8000-000000000004',
+      });
 
     expect(rateLimitRes.status).toBe(429);
     expect(rateLimitRes.body.code).toBe('AI_RATE_LIMITED');

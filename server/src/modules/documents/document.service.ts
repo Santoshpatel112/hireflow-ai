@@ -108,6 +108,24 @@ async function indexDocumentBuffer(
   }
 
   const embeddings = await embedBatch(chunks.map((c) => c.text));
+  const embeddingDimension = embeddings[0]?.length ?? 0;
+  if (
+    embeddings.length !== chunks.length ||
+    embeddingDimension === 0 ||
+    embeddings.some(
+      (vector) =>
+        vector.length !== embeddingDimension ||
+        vector.some((value) => !Number.isFinite(value)) ||
+        vector.every((value) => value === 0),
+    )
+  ) {
+    throw new AppError(
+      503,
+      'EMBEDDING_ERROR',
+      'The embedding service returned an invalid vector set; document indexing was not completed.',
+    );
+  }
+
   const docObjectId = new mongoose.Types.ObjectId(documentId);
   const orgObjectId = new mongoose.Types.ObjectId(organizationId);
 
@@ -124,12 +142,18 @@ async function indexDocumentBuffer(
   }));
 
   await DocumentChunkModel.insertMany(chunkDocs);
-  await DocumentModel.findByIdAndUpdate(docObjectId, {
-    status: 'INDEXED',
-    errorMessage: undefined,
-    chunkCount: chunkDocs.length,
-    embeddingModel: env.EMBEDDING_MODEL,
-  });
+  const updated = await DocumentModel.updateOne(
+    { _id: docObjectId, organizationId: orgObjectId },
+    {
+      status: 'INDEXED',
+      errorMessage: undefined,
+      chunkCount: chunkDocs.length,
+      embeddingModel: env.EMBEDDING_MODEL,
+    },
+  );
+  if (updated.matchedCount !== 1) {
+    throw new AppError(404, 'NOT_FOUND', 'Document disappeared during indexing');
+  }
 }
 
 export async function reindexDocument(
@@ -254,11 +278,11 @@ export async function deleteDocument(
     throw new AppError(404, 'NOT_FOUND', 'Document not found');
   }
 
+  await storageAdapter.deleteFile(doc.storageKey);
   await DocumentChunkModel.deleteMany({
     documentId: doc._id,
     organizationId: new mongoose.Types.ObjectId(auth.organizationId),
   });
-  await storageAdapter.deleteFile(doc.storageKey).catch(() => undefined);
   await DocumentModel.deleteOne({ _id: doc._id });
 
   await recordAuditLog({

@@ -16,7 +16,7 @@ Organization (1) ──< (N) ChatConversation ──< (N) PendingAction
 Organization (1) ──< (N) AuditLog (append-only)
 Organization (1) ──< (N) Notification
 
-User (Hiring Manager) (1) ──< (N) Job (hiringManagerId)
+User (1) ──< (N) Job (hiringManagerId)
 Job (1) ──< (N) Candidate (assignedJobId)
 Candidate (1) ──< (N) PendingAction (targetEntityId)
 ```
@@ -29,7 +29,7 @@ Candidate (1) ──< (N) PendingAction (targetEntityId)
 - `_id`: ObjectId
 - `name`: String (required, trimmed)
 - `slug`: String (unique, lowercase)
-- `settings`: `{ defaultCurrency: String, allowViewerAiRead: Boolean }`
+- `settings`: `{ defaultCurrency: String }`
 - `createdAt`, `updatedAt`
 
 ### 2.2 `users`
@@ -38,7 +38,7 @@ Candidate (1) ──< (N) PendingAction (targetEntityId)
 - `fullName`: String (required)
 - `email`: String (required, lowercase, trimmed, unique compound `{ organizationId: 1, email: 1 }` and global login uniqueness `{ email: 1 }` for unambiguous email login)
 - `passwordHash`: String (required, `select: false`)
-- `role`: Enum `['ADMIN', 'RECRUITER', 'HIRING_MANAGER', 'VIEWER']` (required)
+- `role`: Enum `['ADMIN', 'USER']` (required; organization administrator or applicant)
 - `status`: Enum `['ACTIVE', 'DISABLED']` (default `'ACTIVE'`)
 - `lastLoginAt`: Date
 - `createdAt`, `updatedAt`

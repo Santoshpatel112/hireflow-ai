@@ -2,7 +2,7 @@ import { AppError } from './errors';
 
 export function validateMagicBytes(
   buffer: Buffer,
-  expectedType: 'pdf' | 'docx' | 'txt' | 'csv',
+  expectedType: 'pdf' | 'docx' | 'doc' | 'txt' | 'csv',
 ): void {
   if (!buffer || buffer.length === 0) {
     throw new AppError(400, 'FILE_ERROR', 'Uploaded file is empty');
@@ -25,6 +25,23 @@ export function validateMagicBytes(
       buffer[3] === 0x04;
     if (!isZip) {
       throw new AppError(400, 'INVALID_FILE_TYPE', 'File content does not match DOCX signature');
+    }
+    return;
+  }
+
+  if (expectedType === 'doc') {
+    const isOle =
+      buffer.length >= 8 &&
+      buffer[0] === 0xd0 &&
+      buffer[1] === 0xcf &&
+      buffer[2] === 0x11 &&
+      buffer[3] === 0xe0 &&
+      buffer[4] === 0xa1 &&
+      buffer[5] === 0xb1 &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0xe1;
+    if (!isOle) {
+      throw new AppError(400, 'INVALID_FILE_TYPE', 'File content does not match DOC signature');
     }
     return;
   }

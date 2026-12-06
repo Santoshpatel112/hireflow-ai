@@ -13,7 +13,7 @@
 | **Product Name** | HireFlow AI |
 | **Product Type** | Agentic AI-Powered Applicant Tracking System (ATS) |
 | **Architecture** | Modular Monolithic Full-Stack Application (`client/` + `server/`) |
-| **Primary Users** | Administrators, Recruiters, Hiring Managers, Viewers |
+| **Primary Users** | Organization administrators and job applicants |
 | **Frontend** | React 19, TypeScript (strict), Vite, Tailwind CSS, shadcn/ui, TanStack Query, React Router, React Hook Form, Zod, dnd-kit, Recharts, Lucide React |
 | **Backend** | Node.js (v20+/26), Express.js, TypeScript (strict), Mongoose, Zod, JWT + HTTP-only cookies, bcrypt, Multer, Pino |
 | **Database** | MongoDB Atlas + Mongoose + MongoDB Atlas Vector Search (with bounded cosine-similarity dev fallback) |
@@ -29,28 +29,28 @@ Every domain record (`Job`, `Candidate`, `Document`, `DocumentChunk`, `PendingAc
 
 ### 2.1 Roles & Permission Matrix
 
-| Capability | `ADMIN` | `RECRUITER` | `HIRING_MANAGER` | `VIEWER` |
-|---|---|---|---|---|
-| Manage organization users & roles | Yes | No | No | No |
-| Create / edit / archive jobs | Yes | Yes | No (assigned view only) | Read-only |
-| Create / edit / archive candidates | Yes | Yes | Notes on assigned jobs only | Read-only |
-| Move candidate pipeline stages | Yes | Yes | Yes (assigned jobs only) | No |
-| Upload & import CSV files | Yes | Yes | No | No |
-| Upload / re-index / delete documents | Yes | Yes | No | No |
-| Query AI Assistant (read-only tools) | Yes | Yes | Yes (scoped to assigned jobs) | Yes (read-only, no proposals) |
-| Trigger AI action proposals | Yes | Yes | Yes (stage proposals for assigned jobs) | No |
-| Approve / reject AI PendingActions | Yes | Yes | Yes (stage proposals for assigned jobs) | No |
-| View Audit Logs | Yes | Yes (read-only) | No | No |
-| View Dashboard & Analytics | Yes | Yes | Yes (org/assigned) | Yes |
+| Capability | `ADMIN` | `USER` (applicant) |
+|---|---|---|
+| Manage organization users and roles | Yes | No |
+| View jobs | Yes | Yes |
+| Create, edit, or archive jobs | Yes | No |
+| Review applications, candidates, and the recruitment pipeline | Yes | No |
+| Submit applications and view own application status | No | Yes |
+| Manage applicant profile, resume, and saved jobs | No | Yes |
+| Upload CSV files and recruitment documents | Yes | No |
+| Use internal AI search and create action proposals | Yes | No |
+| Use applicant career assistant | No | Yes |
+| Approve or reject AI proposals; view audit logs | Yes | No |
+| View organization analytics / applicant dashboard | Yes | Own application dashboard |
 
-> **Security Rule:** Hiding UI buttons is never authorization. Every Express route enforces `authenticate` -> `requireRole(...)` -> organization ownership check -> resource-level scope check (for `HIRING_MANAGER` on assigned jobs).
+> **Security Rule:** Hiding UI buttons is never authorization. Express routes enforce authentication, role requirements, and organization or user ownership checks. Applicant endpoints are restricted to the authenticated applicant's own records.
 
 ---
 
 ## 3. Functional Requirements
 
 ### FR-01: Authentication, Session & User Management
-- User registration (creates a new Organization + initial `ADMIN` user, or Admin invites/creates users within their Organization).
+- Public registration creates an applicant `USER`; an `ADMIN` can provision additional organization accounts.
 - Login with email normalization, `bcrypt` password verification (cost factor 12), and account `status` check (`ACTIVE` vs `DISABLED`).
 - Stateless JWT access token stored in an `HttpOnly`, `SameSite=Lax` (or `Strict`), `Secure` (in production) cookie, plus CSRF double-submit / custom-header token protection (`X-CSRF-Token`) on all state-changing routes.
 - Logout clears auth and CSRF cookies; `/api/auth/me` returns verified current user profile.
@@ -68,8 +68,8 @@ Every domain record (`Job`, `Candidate`, `Document`, `DocumentChunk`, `PendingAc
 ### FR-04: Recruitment Pipeline (Kanban + Stage Transitions)
 - Ordered stages:
   `APPLIED` → `SCREENING` → `SHORTLISTED` → `INTERVIEW` → `TECHNICAL_ROUND` → `HR_ROUND` → `OFFERED` → `HIRED`
-  plus terminal/side exit `REJECTED` (and controlled reopen `REJECTED` → `SCREENING` for `ADMIN`/`RECRUITER`).
-- Drag-and-drop Kanban board (`dnd-kit`) with stage counts, filters (by job and recruiter/hiring manager), candidate detail slide-over panel, optimistic UI update with automatic rollback on server rejection.
+  plus terminal/side exit `REJECTED` (and controlled reopen `REJECTED` → `SCREENING` for `ADMIN`).
+- Drag-and-drop Kanban board (`dnd-kit`) with stage counts, job filters, candidate detail slide-over panel, optimistic UI update with automatic rollback on server rejection.
 - Server-side transition matrix validation (`ALLOWED_STAGE_TRANSITIONS`), recording `stageHistory` (`fromStage`, `toStage`, `changedBy`, `reason`, `approvalId?`, `changedAt`), and emitting `AuditLog` + `Notification`.
 
 ### FR-05: CSV Import & Data Cleaning
@@ -97,7 +97,7 @@ Every domain record (`Job`, `Candidate`, `Document`, `DocumentChunk`, `PendingAc
 - Proposal-only tools: `propose_candidate_update`, `propose_stage_change`.
 - All tool arguments validated with Zod; all tool executions RBAC- and `organizationId`-checked and logged; field allowlists enforced; result sizes capped.
 - Grounded structured response: `{ answer, sources[], confidence, insufficientEvidence, proposedAction? }`.
-- Server validates every `source.recordId` / `chunkId` against actual tool outputs from the current request before returning to client. If insufficient evidence, responds with `"I don't know based on the available recruitment records and uploaded documents."`
+- Server validates source IDs, candidate/job field values, and document excerpts against actual tool outputs from the current request. Malformed output or factual output without a verified citation fails closed with `"I don't know based on the available recruitment records and uploaded documents."`
 
 ### FR-08: Human-in-the-Loop Action Approval
 - AI proposals create a `PendingAction` document (`PENDING`, `expiresAt` e.g. 15 min, `targetEntityId`, `expectedVersion` / `expectedCurrentState`, `proposedChanges` validated against strict allowlist).

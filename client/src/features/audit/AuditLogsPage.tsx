@@ -7,6 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState, Skeleton } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
 import { apiRequest } from '@/lib/api';
+import { formatDateTime } from '@/lib/utils';
 import { PaginationMeta } from '@/types/domain';
 
 interface AuditItem {
@@ -116,7 +117,7 @@ export function AuditLogsPage() {
                 {data.items.map((item) => (
                   <tr key={item._id} className="align-top">
                     <td className="whitespace-nowrap px-4 py-3 text-[var(--text-muted)]">
-                      {new Date(item.createdAt).toLocaleString()}
+                      {formatDateTime(item.createdAt)}
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-bold">{item.actorId?.fullName ?? 'System'}</p>

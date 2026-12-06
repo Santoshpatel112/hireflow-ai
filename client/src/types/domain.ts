@@ -86,6 +86,29 @@ export interface Application {
     | string
     | { _id: string; fullName: string; email: string; stage?: string };
   status: ApplicationStatus;
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  currentLocation?: string;
+  highestEducation?: string;
+  college?: string;
+  graduationYear?: number;
+  employmentStatus?: string;
+  linkedInUrl?: string;
+  githubUrl?: string;
+  portfolioUrl?: string;
+  noticePeriodDays?: number;
+  expectedSalary?: number;
+  experienceYears?: number;
+  skills?: string[];
+  whyInterested?: string;
+  adminNotes?: string;
+  resume?: {
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    uploadedAt: string;
+  };
   coverLetter?: string;
   additionalInfo?: string;
   interviewSchedule?: {
@@ -97,7 +120,6 @@ export interface Application {
     notes?: string;
     createdAt?: string;
   };
-  adminNotes?: string;
   appliedAt: string;
   createdAt: string;
   updatedAt?: string;
@@ -147,6 +169,8 @@ export interface ApplicantSummary {
   interviews: number;
   selected: number;
   rejected: number;
+  trend: Array<{ date: string; count: number }>;
+  trendRangeDays: number;
   recentApplications: Application[];
 }
 
@@ -214,7 +238,7 @@ export interface PendingAction {
 }
 
 export interface StructuredSource {
-  type: 'candidate' | 'job' | 'document' | 'pipeline';
+  type: 'candidate' | 'job' | 'application' | 'document' | 'pipeline';
   recordId: string;
   label: string;
   field?: string;

@@ -125,14 +125,36 @@ describe('AI Assistant Tool Calling & Human-in-the-Loop Approvals', () => {
       .post('/api/v1/ai/chat')
       .set('Cookie', adminCookies)
       .set('X-CSRF-Token', adminCsrf)
-      .send({ message: 'Move Rahul Sharma to Shortlisted' });
+      .send({
+        message: 'Move Rahul Sharma to Shortlisted',
+        clientRequestId: '00000000-0000-4000-8000-000000000001',
+      });
 
     expect(chatRes.status).toBe(200);
-    // Hallucinated source stripped by server citation verifier
-    expect(chatRes.body.data.structuredResponse.sources).toHaveLength(1);
-    expect(chatRes.body.data.structuredResponse.sources[0].recordId).toBe(candidateId);
+    // Any invalid citation fails the full answer closed instead of leaving unsupported claims.
+    expect(chatRes.body.data.structuredResponse.sources).toEqual([]);
+    expect(chatRes.body.data.structuredResponse.insufficientEvidence).toBe(true);
     expect(chatRes.body.data.proposedActions).toHaveLength(1);
     const pendingActionId = chatRes.body.data.proposedActions[0]._id as string;
+
+    const replay = await request(app)
+      .post('/api/v1/ai/chat')
+      .set('Cookie', adminCookies)
+      .set('X-CSRF-Token', adminCsrf)
+      .send({
+        conversationId: chatRes.body.data.conversationId,
+        message: 'Move Rahul Sharma to Shortlisted',
+        clientRequestId: '00000000-0000-4000-8000-000000000001',
+      });
+    expect(replay.status).toBe(200);
+    expect(replay.body.data.proposedActions[0]._id).toBe(pendingActionId);
+    expect(createMock).toHaveBeenCalledTimes(2);
+    expect(
+      await PendingActionModel.countDocuments({
+        organizationId: admin.organizationId,
+        targetEntityId: candidateId,
+      }),
+    ).toBe(1);
 
     // Candidate must STILL be in SCREENING until human approval
     const beforeApprove = await request(app)

@@ -30,6 +30,7 @@ export interface IPendingAction extends Document {
   reviewedBy?: mongoose.Types.ObjectId | null;
   reviewedAt?: Date;
   reviewNote?: string;
+  creationIdempotencyKey?: string;
   executionIdempotencyKey?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -67,6 +68,7 @@ const pendingActionSchema = new Schema<IPendingAction>(
     reviewedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     reviewedAt: { type: Date },
     reviewNote: { type: String, maxlength: 500 },
+    creationIdempotencyKey: { type: String, unique: true, sparse: true },
     executionIdempotencyKey: { type: String, unique: true, sparse: true },
   },
   { timestamps: true },

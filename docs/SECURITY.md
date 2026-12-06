@@ -24,7 +24,7 @@ AI Tool Call (propose_*) ──▶ Validate Args & Allowlist ──▶ Create Pe
 User clicks Approve / Reject in UI ◀───────────────────────────────────┘
         │
         ▼ (Authenticated POST /api/v1/approvals/:id/approve + CSRF)
-1. Verify caller role (ADMIN | RECRUITER | HIRING_MANAGER for assigned job stage change)
+1. Verify caller role (`ADMIN`; applicant `USER` requests are denied)
 2. Verify PendingAction belongs to caller's organizationId
 3. Atomic claim: findOneAndUpdate({ _id, organizationId, status: 'PENDING', expiresAt: { $gt: now } }, { status: 'EXECUTING' })
    - If not found: check whether EXPIRED, already APPROVED (idempotency reject 409), or REJECTED

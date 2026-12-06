@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
 import { apiRequest, ApiError, getApiUrl } from '@/lib/api';
+import { formatDate } from '@/lib/utils';
 import { ApplicantProfile } from '@/types/domain';
 
 const MAX_RESUME_BYTES = 5 * 1024 * 1024;
@@ -289,7 +290,7 @@ export function ApplicantProfilePage() {
                   <p className="truncate text-sm font-bold">{profile.resumeFileName}</p>
                   {profile.resumeUploadedAt && (
                     <p className="text-xs text-[var(--text-muted)]">
-                      Uploaded {new Date(profile.resumeUploadedAt).toLocaleDateString()}
+                      Uploaded {formatDate(profile.resumeUploadedAt)}
                     </p>
                   )}
                 </div>

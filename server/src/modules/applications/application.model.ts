@@ -31,6 +31,14 @@ export interface IInterviewSchedule {
   createdAt: Date;
 }
 
+export interface IApplicationResume {
+  fileName: string;
+  storageKey: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedAt: Date;
+}
+
 export interface IApplication extends Document {
   _id: mongoose.Types.ObjectId;
   organizationId: mongoose.Types.ObjectId;
@@ -41,6 +49,23 @@ export interface IApplication extends Document {
   statusHistory: IApplicationStatusHistory[];
   coverLetter?: string;
   additionalInfo?: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  currentLocation: string;
+  highestEducation: string;
+  college: string;
+  graduationYear: number;
+  experienceYears: number;
+  employmentStatus: string;
+  skills: string[];
+  linkedInUrl?: string;
+  githubUrl?: string;
+  portfolioUrl?: string;
+  whyInterested: string;
+  noticePeriodDays: number;
+  expectedSalary: number;
+  resume: IApplicationResume;
   interviewSchedule?: IInterviewSchedule;
   adminNotes?: string;
   appliedAt: Date;
@@ -92,6 +117,29 @@ const applicationSchema = new Schema<IApplication>(
     ],
     coverLetter: { type: String, maxlength: 2000 },
     additionalInfo: { type: String, maxlength: 1000 },
+    fullName: { type: String, required: true, trim: true, maxlength: 140 },
+    email: { type: String, required: true, lowercase: true, trim: true, maxlength: 255 },
+    phone: { type: String, required: true, trim: true, maxlength: 40 },
+    currentLocation: { type: String, required: true, trim: true, maxlength: 160 },
+    highestEducation: { type: String, required: true, trim: true, maxlength: 160 },
+    college: { type: String, required: true, trim: true, maxlength: 160 },
+    graduationYear: { type: Number, required: true, min: 1950, max: 2100 },
+    experienceYears: { type: Number, required: true, min: 0, max: 60 },
+    employmentStatus: { type: String, required: true, trim: true, maxlength: 80 },
+    skills: { type: [String], required: true, default: [] },
+    linkedInUrl: { type: String, trim: true, maxlength: 500 },
+    githubUrl: { type: String, trim: true, maxlength: 500 },
+    portfolioUrl: { type: String, trim: true, maxlength: 500 },
+    whyInterested: { type: String, required: true, trim: true, maxlength: 2000 },
+    noticePeriodDays: { type: Number, required: true, min: 0, max: 365 },
+    expectedSalary: { type: Number, required: true, min: 0 },
+    resume: {
+      fileName: { type: String, required: true },
+      storageKey: { type: String, required: true },
+      mimeType: { type: String, required: true },
+      sizeBytes: { type: Number, required: true },
+      uploadedAt: { type: Date, required: true, default: Date.now },
+    },
     interviewSchedule: {
       date: { type: Date },
       duration: { type: Number, min: 15, max: 480 },

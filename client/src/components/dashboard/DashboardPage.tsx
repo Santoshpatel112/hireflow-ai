@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import {
   ArrowRight,
   Bot,
-  Briefcase,
   Check,
   Clock,
   FileSpreadsheet,
@@ -10,6 +10,7 @@ import {
   Sparkles,
   Users,
   X,
+  RefreshCw,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -17,7 +18,13 @@ import {
   AreaChart,
   Bar,
   BarChart,
+  Cell,
   CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -29,28 +36,25 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/feedback';
 import { useAuth } from '@/hooks/useAuth';
+import { formatDate } from '@/lib/utils';
 import { apiRequest, ApiError } from '@/lib/api';
 import { Candidate, Job, PendingAction, STAGE_LABELS } from '@/types/domain';
 
 interface DashboardOverview {
-  kpis: {
-    totalJobs: number;
-    activeJobs: number;
-    totalCandidates: number;
-    shortlistedCandidates: number;
-    candidatesInInterviews: number;
-    offersReleased: number;
-    hiredCandidates: number;
-    rejectedCandidates: number;
-  };
   charts: {
     stageDistribution: Array<{ stage: string; count: number }>;
     pipelineFunnel: Array<{ stage: string; count: number }>;
     applicationsOverTime: Array<{ date: string; count: number }>;
     jobDistribution: Array<{ jobId: string; title: string; count: number }>;
+    applicationTrend?: Array<{ date: string; count: number }>;
+    applicationStatusDistribution?: Array<{ status: string; count: number }>;
+    applicationJobDistribution?: Array<{ jobId: string; title: string; count: number }>;
+    applicationRangeDays?: number;
   };
+  kpis: DashboardOverviewKpis;
   lists: {
     recentCandidates: Candidate[];
+    recentApplications?: Application[];
     openJobs: Job[];
     pendingApprovals: PendingAction[];
     recentActivity: Array<{
@@ -70,15 +74,46 @@ interface DashboardOverview {
   };
 }
 
+interface DashboardOverviewKpis {
+  totalJobs: number;
+  activeJobs: number;
+  totalCandidates: number;
+  shortlistedCandidates: number;
+  candidatesInInterviews: number;
+  offersReleased: number;
+  hiredCandidates: number;
+  rejectedCandidates: number;
+  totalApplications?: number;
+  applicationsToday?: number;
+  applicationsThisWeek?: number;
+  underReviewApplications?: number;
+  shortlistedApplications?: number;
+  interviewApplications?: number;
+  selectedApplications?: number;
+  rejectedApplications?: number;
+}
+
+interface Application {
+  _id: string;
+  status: string;
+  appliedAt: string;
+  fullName?: string;
+  email?: string;
+  candidateId?: { fullName?: string; email?: string; experienceYears?: number; skills?: string[] } | string;
+  jobId?: { title?: string } | string;
+  resume?: { fileName: string };
+}
+
 export function DashboardPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [rangeDays, setRangeDays] = useState(30);
 
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ['dashboard', 'overview'],
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
+    queryKey: ['dashboard', 'overview', rangeDays],
     queryFn: async () => {
-      const res = await apiRequest<DashboardOverview>('/dashboard/overview');
+      const res = await apiRequest<DashboardOverview>(`/dashboard/overview?rangeDays=${rangeDays}`);
       return res.data;
     },
   });
@@ -136,6 +171,9 @@ export function DashboardPage() {
           <p className="text-sm font-semibold text-[#D32A43]">
             Unable to load dashboard metrics. Please verify the backend connection.
           </p>
+          <Button className="mt-4" variant="outline" onClick={() => void refetch()}>
+            <RefreshCw className="h-4 w-4" /> Retry
+          </Button>
         </CardContent>
       </Card>
     );
@@ -146,16 +184,16 @@ export function DashboardPage() {
 
   const primaryKpis = [
     { label: 'Total Jobs', value: kpis.totalJobs, sub: `${kpis.activeJobs} active`, to: '/jobs' },
-    { label: 'Total Candidates', value: kpis.totalCandidates, sub: 'In organization', to: '/candidates' },
-    { label: 'Shortlisted', value: kpis.shortlistedCandidates, sub: 'Ready for interviews', to: '/candidates?stage=SHORTLISTED' },
-    { label: 'In Interviews', value: kpis.candidatesInInterviews, sub: 'Screening to HR', to: '/pipeline' },
+    { label: 'Total Applications', value: kpis.totalApplications ?? 0, sub: 'Across open and past roles', to: '/applications' },
+    { label: 'Applications This Week', value: kpis.applicationsThisWeek ?? 0, sub: `${kpis.applicationsToday ?? 0} today`, to: '/applications' },
+    { label: 'Under Review', value: kpis.underReviewApplications ?? 0, sub: 'Awaiting a decision', to: '/applications?status=UNDER_REVIEW' },
   ];
 
   const secondaryKpis = [
-    { label: 'Active Jobs', value: kpis.activeJobs, icon: Briefcase, to: '/jobs' },
-    { label: 'Offers Released', value: kpis.offersReleased, icon: ShieldCheck, to: '/candidates?stage=OFFERED' },
-    { label: 'Hired Candidates', value: kpis.hiredCandidates, icon: Users, to: '/candidates?stage=HIRED' },
-    { label: 'Rejected', value: kpis.rejectedCandidates, icon: Clock, to: '/candidates?stage=REJECTED' },
+    { label: 'Total Candidates', value: kpis.totalCandidates, icon: Users, to: '/candidates' },
+    { label: 'Shortlisted Applications', value: kpis.shortlistedApplications ?? 0, icon: ShieldCheck, to: '/applications?status=SHORTLISTED' },
+    { label: 'Interviews Scheduled', value: kpis.interviewApplications ?? 0, icon: Clock, to: '/applications?status=INTERVIEW_SCHEDULED' },
+    { label: 'Selected Applications', value: kpis.selectedApplications ?? 0, icon: Users, to: '/applications?status=SELECTED' },
   ];
 
   const quickAiPrompts = [
@@ -182,6 +220,15 @@ export function DashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+          >
+            <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
           <Link to="/ai-assistant">
             <Button variant="plum" size="sm">
               <Bot className="h-4 w-4" />
@@ -375,6 +422,145 @@ export function DashboardPage() {
         </Card>
       </div>
 
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="flex flex-row items-start justify-between gap-3">
+            <div>
+              <CardTitle>Applications by Job</CardTitle>
+              <CardDescription>Select a job to review its applicants</CardDescription>
+            </div>
+            <Link to="/applications" className="text-xs font-semibold text-[#D32A43] hover:underline">
+              All applications
+            </Link>
+          </CardHeader>
+          <CardContent className="h-72">
+            {charts.applicationJobDistribution?.length ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={charts.applicationJobDistribution} margin={{ top: 8, right: 12, left: -16, bottom: 24 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-hairline)" />
+                  <XAxis dataKey="title" tick={{ fontSize: 10, fill: 'var(--text-secondary)' }} angle={-20} textAnchor="end" height={55} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip formatter={(value: number) => [value, 'Applications']} />
+                  <Bar
+                    dataKey="count"
+                    fill="#D32A43"
+                    radius={[6, 6, 0, 0]}
+                    cursor="pointer"
+                    onClick={(entry: { jobId?: string; payload?: { jobId?: string } }) => {
+                      const jobId = entry.jobId ?? entry.payload?.jobId;
+                      if (jobId) navigate(`/applications?jobId=${jobId}`);
+                    }}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex h-full items-center justify-center text-sm text-[var(--text-muted)]">No applications received yet.</div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Application Status</CardTitle>
+            <CardDescription>Select a segment to filter applications</CardDescription>
+          </CardHeader>
+          <CardContent className="h-72">
+            {charts.applicationStatusDistribution?.some((item) => item.count > 0) ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={charts.applicationStatusDistribution.filter((item) => item.count > 0)}
+                    dataKey="count"
+                    nameKey="status"
+                    innerRadius={55}
+                    outerRadius={92}
+                    paddingAngle={3}
+                    cursor="pointer"
+                    onClick={(entry: { status?: string; payload?: { status?: string } }) => {
+                      const status = entry.status ?? entry.payload?.status;
+                      if (status) navigate(`/applications?status=${status}`);
+                    }}
+                  >
+                    {charts.applicationStatusDistribution.filter((item) => item.count > 0).map((item, index) => (
+                      <Cell key={item.status} fill={['#D32A43', '#8C1637', '#F29E4C', '#286F8E', '#6E5B8E', '#3B8A68', '#6B7280'][index % 7]} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(value: number, name: string) => [value, name.replace(/_/g, ' ')]} />
+                  <Legend formatter={(value: string) => value.replace(/_/g, ' ')} />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex h-full items-center justify-center text-sm text-[var(--text-muted)]">No application statuses to display.</div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <CardTitle>Application Trend</CardTitle>
+              <CardDescription>Submissions over the selected period</CardDescription>
+            </div>
+            <select
+              aria-label="Application trend range"
+              value={rangeDays}
+              onChange={(event) => setRangeDays(Number(event.target.value))}
+              className="h-9 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs"
+            >
+              <option value={7}>Last 7 days</option>
+              <option value={30}>Last 30 days</option>
+              <option value={90}>Last 90 days</option>
+            </select>
+          </CardHeader>
+          <CardContent className="h-64">
+            {charts.applicationTrend?.length ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={charts.applicationTrend} margin={{ top: 8, right: 16, left: -16, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-hairline)" />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip formatter={(value: number) => [value, 'Applications']} />
+                  <Line type="monotone" dataKey="count" stroke="#D32A43" strokeWidth={3} dot={{ r: 3 }} activeDot={{ r: 5 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex h-full items-center justify-center text-sm text-[var(--text-muted)]">No applications in this date range.</div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle>Recent Applications</CardTitle>
+            <CardDescription>Applicants and their latest submission status</CardDescription>
+          </div>
+          <Link to="/applications" className="text-xs font-semibold text-[#D32A43] hover:underline">Review all</Link>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {lists.recentApplications?.length ? lists.recentApplications.map((application) => {
+            const candidate = typeof application.candidateId === 'object' ? application.candidateId : null;
+            const job = typeof application.jobId === 'object' ? application.jobId : null;
+            return (
+              <Link
+                key={application._id}
+                to={`/applications?applicationId=${application._id}`}
+                className="flex flex-col justify-between gap-2 rounded-xl border border-transparent px-3 py-3 transition hover:border-[var(--border-hairline)] hover:bg-[var(--bg-canvas)] sm:flex-row sm:items-center"
+              >
+                <div>
+                  <p className="text-sm font-bold">{candidate?.fullName ?? application.fullName ?? 'Applicant'}</p>
+                  <p className="text-xs text-[var(--text-secondary)]">{candidate?.email ?? application.email} · {job?.title ?? 'Job'} · {formatDate(application.appliedAt)}</p>
+                </div>
+                <Badge>{application.status.replace(/_/g, ' ')}</Badge>
+              </Link>
+            );
+          }) : (
+            <p className="py-6 text-center text-sm text-[var(--text-muted)]">New applications will appear here.</p>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Bottom Operational Panels */}
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Pending AI Approvals */}
@@ -510,7 +696,7 @@ export function DashboardPage() {
                     • {act.action.replace(/_/g, ' ').toLowerCase()}
                   </span>
                   <span className="shrink-0 text-[11px] text-[var(--text-muted)]">
-                    {new Date(act.createdAt).toLocaleDateString()}
+                    {formatDate(act.createdAt)}
                   </span>
                 </div>
               ))}

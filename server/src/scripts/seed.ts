@@ -18,7 +18,7 @@ async function seed(): Promise<void> {
     (await OrganizationModel.create({
       name: 'Defitex Talent Solutions',
       slug: 'defitex-talent',
-      settings: { defaultCurrency: 'USD', allowViewerAiRead: true },
+      settings: { defaultCurrency: 'USD' },
     }));
 
   const passwordHash = await bcrypt.hash('DemoPass123!', 12);

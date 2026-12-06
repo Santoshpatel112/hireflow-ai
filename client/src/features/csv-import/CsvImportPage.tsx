@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { apiRequest, ApiError, getApiUrl } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTime } from '@/lib/utils';
 import { Job } from '@/types/domain';
 
 interface UploadResponse {
@@ -571,7 +571,7 @@ export function CsvImportPage() {
                   <div>
                     <p className="font-bold">{item.fileName}</p>
                     <p className="text-[11px] text-[var(--text-muted)]">
-                      {new Date(item.createdAt).toLocaleString()}
+                      {formatDateTime(item.createdAt)}
                     </p>
                   </div>
                 </div>

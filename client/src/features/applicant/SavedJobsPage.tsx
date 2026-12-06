@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bookmark, CheckCircle2, MapPin, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -9,6 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState, Skeleton } from '@/components/ui/feedback';
 import { apiRequest, ApiError } from '@/lib/api';
 import { Application, SavedJob } from '@/types/domain';
+import { JobApplicationModal } from './JobApplicationModal';
 
 function jobIdOf(value: Application['jobId']): string {
   if (typeof value === 'object' && value) return value._id;
@@ -17,6 +18,7 @@ function jobIdOf(value: Application['jobId']): string {
 
 export function SavedJobsPage() {
   const queryClient = useQueryClient();
+  const [applicationJob, setApplicationJob] = useState<SavedJob['jobId']>(null);
 
   const { data: savedJobs = [], isLoading, isError } = useQuery({
     queryKey: ['applicant', 'saved-jobs'],
@@ -42,30 +44,6 @@ export function SavedJobsPage() {
     },
     onError: (err) => {
       toast.error(err instanceof ApiError ? err.message : 'Failed to remove saved job');
-    },
-  });
-
-  const applyMutation = useMutation({
-    mutationFn: (jobId: string) =>
-      apiRequest('/applications', { method: 'POST', body: JSON.stringify({ jobId }) }),
-    onSuccess: () => {
-      toast.success('Application submitted successfully');
-      void queryClient.invalidateQueries({ queryKey: ['applicant', 'applications'] });
-      void queryClient.invalidateQueries({ queryKey: ['applicant', 'summary'] });
-      void queryClient.invalidateQueries({ queryKey: ['applicant', 'saved-jobs'] });
-      void queryClient.invalidateQueries({ queryKey: ['jobs'] });
-    },
-    onError: (err) => {
-      if (err instanceof ApiError && err.code === 'DUPLICATE_RECORD') {
-        toast.info('You have already applied for this job');
-        void queryClient.invalidateQueries({ queryKey: ['applicant', 'applications'] });
-        return;
-      }
-      if (err instanceof ApiError && err.status === 404) {
-        toast.error('This job is no longer open for applications');
-        return;
-      }
-      toast.error(err instanceof ApiError ? err.message : 'Failed to submit application');
     },
   });
 
@@ -178,8 +156,7 @@ export function SavedJobsPage() {
                     ) : (
                       <Button
                         size="sm"
-                        onClick={() => applyMutation.mutate(job._id)}
-                        disabled={applyMutation.isPending}
+                        onClick={() => setApplicationJob(job)}
                       >
                         Apply
                       </Button>
@@ -200,6 +177,19 @@ export function SavedJobsPage() {
             );
           })}
         </div>
+      )}
+      {applicationJob && (
+        <JobApplicationModal
+          job={applicationJob}
+          open
+          onClose={() => setApplicationJob(null)}
+          onSubmitted={() => {
+            void queryClient.invalidateQueries({ queryKey: ['applicant', 'applications'] });
+            void queryClient.invalidateQueries({ queryKey: ['applicant', 'summary'] });
+            void queryClient.invalidateQueries({ queryKey: ['applicant', 'saved-jobs'] });
+            void queryClient.invalidateQueries({ queryKey: ['jobs'] });
+          }}
+        />
       )}
     </div>
   );

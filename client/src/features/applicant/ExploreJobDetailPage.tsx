@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -16,7 +16,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState, Skeleton } from '@/components/ui/feedback';
 import { apiRequest, ApiError } from '@/lib/api';
+import { formatDate } from '@/lib/utils';
 import { Application, Job, SavedJob } from '@/types/domain';
+import { JobApplicationModal } from './JobApplicationModal';
 
 function jobIdOf(value: Application['jobId']): string {
   if (typeof value === 'object' && value) return value._id;
@@ -26,6 +28,7 @@ function jobIdOf(value: Application['jobId']): string {
 export function ExploreJobDetailPage() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
+  const [applicationOpen, setApplicationOpen] = useState(false);
 
   const { data: job, isLoading, isError } = useQuery({
     queryKey: ['job', id],
@@ -60,28 +63,6 @@ export function ExploreJobDetailPage() {
     void queryClient.invalidateQueries({ queryKey: ['applicant', 'saved-jobs'] });
     void queryClient.invalidateQueries({ queryKey: ['jobs'] });
   };
-
-  const applyMutation = useMutation({
-    mutationFn: () =>
-      apiRequest('/applications', { method: 'POST', body: JSON.stringify({ jobId: id }) }),
-    onSuccess: () => {
-      toast.success('Application submitted successfully');
-      invalidateApplicantData();
-    },
-    onError: (err) => {
-      if (err instanceof ApiError && err.code === 'DUPLICATE_RECORD') {
-        toast.info('You have already applied for this job');
-        invalidateApplicantData();
-        return;
-      }
-      if (err instanceof ApiError && err.status === 404) {
-        toast.error('This job is no longer open for applications');
-        invalidateApplicantData();
-        return;
-      }
-      toast.error(err instanceof ApiError ? err.message : 'Failed to submit application');
-    },
-  });
 
   const saveMutation = useMutation({
     mutationFn: (nextSaved: boolean) =>
@@ -155,7 +136,7 @@ export function ExploreJobDetailPage() {
             {job.closesAt && (
               <span className="inline-flex items-center gap-1.5">
                 <CalendarClock className="h-4 w-4 text-[#D32A43]" />
-                Closes {new Date(job.closesAt).toLocaleDateString()}
+                Closes {formatDate(job.closesAt)}
               </span>
             )}
           </div>
@@ -175,7 +156,7 @@ export function ExploreJobDetailPage() {
                 Already Applied
               </Button>
             ) : (
-              <Button onClick={() => applyMutation.mutate()} disabled={applyMutation.isPending}>
+              <Button onClick={() => setApplicationOpen(true)}>
                 Apply Now
               </Button>
             )}
@@ -208,6 +189,12 @@ export function ExploreJobDetailPage() {
           </p>
         </CardContent>
       </Card>
+      <JobApplicationModal
+        job={job}
+        open={applicationOpen}
+        onClose={() => setApplicationOpen(false)}
+        onSubmitted={invalidateApplicantData}
+      />
     </div>
   );
 }

@@ -20,7 +20,9 @@ async function getExtractor(): Promise<FeatureExtractor> {
     extractorPromise = (async () => {
       try {
         const transformers = await import('@huggingface/transformers');
-        const pipe = await transformers.pipeline('feature-extraction', env.EMBEDDING_MODEL);
+        const pipe = await transformers.pipeline('feature-extraction', env.EMBEDDING_MODEL, {
+          device: 'cpu',
+        });
         embeddingStatus = 'ready';
         return pipe as unknown as FeatureExtractor;
       } catch (err) {

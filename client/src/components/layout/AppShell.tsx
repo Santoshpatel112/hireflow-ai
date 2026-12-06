@@ -39,6 +39,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/jobs', label: 'Jobs', icon: Briefcase },
+  { to: '/applications', label: 'Applications', icon: FileText, roles: ['ADMIN'] },
   { to: '/candidates', label: 'Candidates', icon: Users },
   { to: '/pipeline', label: 'Recruitment Pipeline', icon: Kanban },
   { to: '/csv-imports', label: 'CSV Imports', icon: FileSpreadsheet, roles: ['ADMIN'] },
@@ -52,6 +53,7 @@ const NAV_ITEMS: NavItem[] = [
 const ROUTE_TITLES: Record<string, string> = {
   dashboard: 'Dashboard',
   jobs: 'Jobs',
+  applications: 'Applications',
   candidates: 'Candidates',
   pipeline: 'Recruitment Pipeline',
   'csv-imports': 'CSV Imports',

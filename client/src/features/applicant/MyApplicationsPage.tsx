@@ -6,8 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState, Skeleton } from '@/components/ui/feedback';
-import { useAuth } from '@/hooks/useAuth';
-import { apiRequest } from '@/lib/api';
+import { apiRequest, getApiUrl } from '@/lib/api';
+import { formatDate, formatDateTime } from '@/lib/utils';
 import {
   APPLICATION_STATUS_LABELS,
   Application,
@@ -46,9 +46,23 @@ function copyId(id: string) {
     .catch(() => toast.error('Unable to copy application ID'));
 }
 
-export function MyApplicationsPage() {
-  const { user } = useAuth();
+async function downloadApplicationResume(applicationId: string, fileName: string) {
+  const res = await fetch(getApiUrl(`/applications/${applicationId}/resume`), {
+    credentials: 'include',
+  });
+  if (!res.ok) throw new Error('Resume download failed');
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
 
+export function MyApplicationsPage() {
   const { data: applications = [], isLoading, isError } = useQuery({
     queryKey: ['applicant', 'applications', 'mine'],
     queryFn: async () => (await apiRequest<Application[]>('/applications/mine')).data,
@@ -122,11 +136,10 @@ export function MyApplicationsPage() {
                         </p>
                       )}
                       <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                        {user?.organizationName}
-                        {ref.department ? ` • ${ref.department}` : ''}
+                        {ref.department ?? 'Application details'}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
-                        <span>Applied {new Date(app.appliedAt).toLocaleDateString()}</span>
+                        <span>Applied {formatDate(app.appliedAt)}</span>
                         <span className="inline-flex items-center gap-1">
                           <span className="font-mono">
                             {app._id.slice(0, 10)}…{app._id.slice(-4)}
@@ -142,9 +155,25 @@ export function MyApplicationsPage() {
                         </span>
                       </div>
                     </div>
-                    <Badge variant={statusVariant(app.status)}>
-                      {APPLICATION_STATUS_LABELS[app.status]}
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      {app.resume && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            void downloadApplicationResume(app._id, app.resume!.fileName).catch(() =>
+                              toast.error('Unable to download resume'),
+                            )
+                          }
+                        >
+                          <FileText className="h-4 w-4" />
+                          Resume
+                        </Button>
+                      )}
+                      <Badge variant={statusVariant(app.status)}>
+                        {APPLICATION_STATUS_LABELS[app.status]}
+                      </Badge>
+                    </div>
                   </div>
 
                   {interview && (
@@ -155,7 +184,7 @@ export function MyApplicationsPage() {
                       <div className="grid gap-1.5 sm:grid-cols-2">
                         <span>
                           <span className="text-[var(--text-muted)]">Date:</span>{' '}
-                          <strong>{new Date(interview.date).toLocaleString()}</strong>
+                          <strong>{formatDateTime(interview.date)}</strong>
                         </span>
                         <span>
                           <span className="text-[var(--text-muted)]">Duration:</span>{' '}
@@ -200,7 +229,7 @@ export function MyApplicationsPage() {
                             <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{h.reason}</p>
                           )}
                           <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                            {new Date(h.changedAt).toLocaleString()}
+                            {formatDateTime(h.changedAt)}
                           </p>
                         </div>
                       ))}

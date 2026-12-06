@@ -14,6 +14,8 @@ import { ApplicantSettingsPage } from '@/features/applicant/ApplicantSettingsPag
 import { CareerAssistantPage } from '@/features/applicant/CareerAssistantPage';
 import { ExploreJobDetailPage } from '@/features/applicant/ExploreJobDetailPage';
 import { ExploreJobsPage } from '@/features/applicant/ExploreJobsPage';
+import { ApplicationsPage } from '@/features/applications/ApplicationsPage';
+import { FloatingAssistant } from '@/features/assistant/FloatingAssistant';
 import { MyApplicationsPage } from '@/features/applicant/MyApplicationsPage';
 import { SavedJobsPage } from '@/features/applicant/SavedJobsPage';
 import { AuditLogsPage } from '@/features/audit/AuditLogsPage';
@@ -71,7 +73,12 @@ function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
 
 function RoleShell() {
   const { user } = useAuth();
-  return user?.role === 'ADMIN' ? <AppShell /> : <ApplicantShell />;
+  return (
+    <>
+      {user?.role === 'ADMIN' ? <AppShell /> : <ApplicantShell />}
+      <FloatingAssistant />
+    </>
+  );
 }
 
 function SettingsByRole() {
@@ -176,6 +183,14 @@ export function App() {
                   element={
                     <ProtectedRoute allowedRoles={['ADMIN']}>
                       <JobDetailPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/applications"
+                  element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                      <ApplicationsPage />
                     </ProtectedRoute>
                   }
                 />

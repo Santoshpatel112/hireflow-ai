@@ -19,6 +19,8 @@ jobs:
       - name: Install server dependencies
         working-directory: server
         run: npm ci
+        env:
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
 
       - name: Install client dependencies
         working-directory: client

@@ -1,7 +1,7 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
 export interface IStructuredSource {
-  type: 'candidate' | 'job' | 'document' | 'pipeline';
+  type: 'candidate' | 'job' | 'application' | 'document' | 'pipeline';
   recordId: string;
   label: string;
   field?: string;
@@ -25,6 +25,7 @@ export interface IChatMessage {
   structuredResponse?: IStructuredAgentResponse;
   toolsUsed?: string[];
   proposedActions?: Array<Record<string, unknown>>;
+  clientRequestId?: string;
   createdAt: Date;
 }
 
@@ -55,6 +56,7 @@ const chatConversationSchema = new Schema<IChatConversation>(
         structuredResponse: { type: Schema.Types.Mixed },
         toolsUsed: { type: [String], default: [] },
         proposedActions: { type: [Schema.Types.Mixed], default: [] },
+        clientRequestId: { type: String },
         createdAt: { type: Date, default: Date.now },
       },
     ],

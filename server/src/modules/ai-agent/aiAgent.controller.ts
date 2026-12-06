@@ -12,11 +12,12 @@ import {
 export const chatRequestSchema = z.object({
   conversationId: z.string().trim().optional(),
   message: z.string().trim().min(1).max(2000),
-});
+  clientRequestId: z.string().uuid(),
+}).strict();
 
 export const createConversationSchema = z.object({
   title: z.string().trim().max(160).optional(),
-});
+}).strict();
 
 export async function listConversationsController(
   req: Request,
@@ -82,6 +83,7 @@ export async function chatController(
       auth: req.auth!,
       conversationId: body.conversationId,
       message: body.message,
+      clientRequestId: body.clientRequestId,
       requestId: req.requestId,
     });
     sendSuccess(res, result);
