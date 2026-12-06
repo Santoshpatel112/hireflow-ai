@@ -1,4 +1,5 @@
-export type UserRole = 'ADMIN' | 'RECRUITER' | 'HIRING_MANAGER' | 'VIEWER';
+// Two-role system: ADMIN (recruitment platform administrator) and USER (job applicant)
+export type UserRole = 'ADMIN' | 'USER';
 export type UserStatus = 'ACTIVE' | 'DISABLED';
 
 export interface AuthUser {

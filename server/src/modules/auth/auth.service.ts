@@ -46,7 +46,7 @@ export async function registerUser(input: RegisterInput, requestId?: string) {
       fullName: input.fullName,
       email: input.email,
       passwordHash,
-      role: 'ADMIN',
+      role: 'USER', // Public registration always creates USER accounts, never ADMIN
       status: 'ACTIVE',
       lastLoginAt: new Date(),
     });

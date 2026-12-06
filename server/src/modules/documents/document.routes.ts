@@ -30,20 +30,20 @@ router.post('/search', csrfProtection, validate({ body: searchDocumentsSchema })
 
 router.post(
   '/',
-  requireRole('ADMIN', 'RECRUITER'),
+  requireRole('ADMIN'),
   csrfProtection,
   docUpload.single('file'),
   uploadDocumentController,
 );
 router.post(
   '/:id/reindex',
-  requireRole('ADMIN', 'RECRUITER'),
+  requireRole('ADMIN'),
   csrfProtection,
   reindexDocumentController,
 );
 router.delete(
   '/:id',
-  requireRole('ADMIN', 'RECRUITER'),
+  requireRole('ADMIN'),
   csrfProtection,
   deleteDocumentController,
 );

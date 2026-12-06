@@ -142,7 +142,7 @@ export function DashboardPage() {
   }
 
   const { kpis, charts, lists } = data;
-  const canApprove = user && user.role !== 'VIEWER';
+  const canApprove = user && user.role === 'ADMIN';
 
   const primaryKpis = [
     { label: 'Total Jobs', value: kpis.totalJobs, sub: `${kpis.activeJobs} active`, to: '/jobs' },

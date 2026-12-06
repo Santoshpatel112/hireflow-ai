@@ -94,10 +94,11 @@ const proposeCandidateUpdateSchema = z.object({
 });
 
 async function getHmAllowedJobIds(auth: AuthContext): Promise<mongoose.Types.ObjectId[] | null> {
-  if (auth.role !== 'HIRING_MANAGER') return null;
+  // In 2-role system, ADMIN has access to all jobs, USER has none
+  if (auth.role !== 'ADMIN') return null;
+  // ADMIN can see all jobs in their organization
   const jobs = await JobModel.find({
     organizationId: new mongoose.Types.ObjectId(auth.organizationId),
-    hiringManagerId: new mongoose.Types.ObjectId(auth.userId),
   })
     .select('_id')
     .lean();
@@ -108,7 +109,7 @@ const searchCandidatesTool: ControlledToolDefinition<z.infer<typeof searchCandid
   name: 'search_candidates',
   description:
     'Search active candidates in the organization by skills, experience, notice period, stage, job, or keyword.',
-  allowedRoles: ['ADMIN', 'RECRUITER', 'HIRING_MANAGER', 'VIEWER'],
+  allowedRoles: ['ADMIN', 'ADMIN'],
   zodSchema: searchCandidatesSchema,
   jsonSchema: {
     type: 'object',
@@ -199,7 +200,7 @@ const searchCandidatesTool: ControlledToolDefinition<z.infer<typeof searchCandid
 const getCandidateDetailsTool: ControlledToolDefinition<z.infer<typeof getCandidateDetailsSchema>> = {
   name: 'get_candidate_details',
   description: 'Fetch detailed profile and stage history for a specific candidate by ID or name/email.',
-  allowedRoles: ['ADMIN', 'RECRUITER', 'HIRING_MANAGER', 'VIEWER'],
+  allowedRoles: ['ADMIN', 'ADMIN'],
   zodSchema: getCandidateDetailsSchema,
   jsonSchema: {
     type: 'object',
@@ -272,7 +273,7 @@ const getCandidateDetailsTool: ControlledToolDefinition<z.infer<typeof getCandid
 const searchJobsTool: ControlledToolDefinition<z.infer<typeof searchJobsSchema>> = {
   name: 'search_jobs',
   description: 'Search jobs in the organization by title, department, skills, or status.',
-  allowedRoles: ['ADMIN', 'RECRUITER', 'HIRING_MANAGER', 'VIEWER'],
+  allowedRoles: ['ADMIN', 'ADMIN'],
   zodSchema: searchJobsSchema,
   jsonSchema: {
     type: 'object',
@@ -288,7 +289,7 @@ const searchJobsTool: ControlledToolDefinition<z.infer<typeof searchJobsSchema>>
       organizationId: new mongoose.Types.ObjectId(ctx.auth.organizationId),
       status: args.status ?? { $ne: 'ARCHIVED' },
     };
-    if (ctx.auth.role === 'HIRING_MANAGER') {
+    if (ctx.auth.role === 'ADMIN') {
       filter.hiringManagerId = new mongoose.Types.ObjectId(ctx.auth.userId);
     }
     if (args.department) {
@@ -332,7 +333,7 @@ const searchJobsTool: ControlledToolDefinition<z.infer<typeof searchJobsSchema>>
 const getPipelineSummaryTool: ControlledToolDefinition<z.infer<typeof getPipelineSummarySchema>> = {
   name: 'get_pipeline_summary',
   description: 'Get live candidate counts across all 9 recruitment pipeline stages.',
-  allowedRoles: ['ADMIN', 'RECRUITER', 'HIRING_MANAGER', 'VIEWER'],
+  allowedRoles: ['ADMIN', 'ADMIN'],
   zodSchema: getPipelineSummarySchema,
   jsonSchema: {
     type: 'object',
@@ -362,7 +363,7 @@ const searchDocumentsTool: ControlledToolDefinition<z.infer<typeof searchDocumen
   name: 'search_documents',
   description:
     'Semantically search uploaded recruitment policy documents, interview guides, and job specs.',
-  allowedRoles: ['ADMIN', 'RECRUITER', 'HIRING_MANAGER', 'VIEWER'],
+  allowedRoles: ['ADMIN', 'ADMIN'],
   zodSchema: searchDocumentsSchema,
   jsonSchema: {
     type: 'object',
@@ -421,7 +422,7 @@ const proposeStageChangeTool: ControlledToolDefinition<z.infer<typeof proposeSta
   name: 'propose_stage_change',
   description:
     'Create a pending human-approval proposal to move a candidate to a new recruitment stage. Does NOT modify the candidate directly.',
-  allowedRoles: ['ADMIN', 'RECRUITER', 'HIRING_MANAGER'],
+  allowedRoles: ['ADMIN', 'ADMIN'],
   zodSchema: proposeStageChangeSchema,
   jsonSchema: {
     type: 'object',
@@ -466,7 +467,7 @@ const proposeCandidateUpdateTool: ControlledToolDefinition<
   name: 'propose_candidate_update',
   description:
     'Create a pending human-approval proposal to update candidate fields (noticePeriodDays, skills, experienceYears, expectedSalary, currentCompany, phone, assignedJobId). Does NOT modify the candidate directly.',
-  allowedRoles: ['ADMIN', 'RECRUITER'],
+  allowedRoles: ['ADMIN'],
   zodSchema: proposeCandidateUpdateSchema,
   jsonSchema: {
     type: 'object',

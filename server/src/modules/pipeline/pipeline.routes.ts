@@ -13,7 +13,7 @@ router.use(authenticate);
 router.get('/', getPipelineController);
 router.patch(
   '/candidates/:id/stage',
-  requireRole('ADMIN', 'RECRUITER', 'HIRING_MANAGER'),
+  requireRole('ADMIN'),
   csrfProtection,
   validate({ body: stageTransitionSchema }),
   changeStageController,

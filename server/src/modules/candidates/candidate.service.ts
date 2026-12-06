@@ -138,14 +138,14 @@ export async function listCandidates(auth: AuthContext, query: ListCandidatesQue
     isArchived: query.archived ?? false,
   };
 
-  if (auth.role === 'HIRING_MANAGER') {
+  if (auth.role === 'ADMIN') {
     const hmJobIds = await getAssignedJobIdsForHm(auth.organizationId, auth.userId);
     filter.assignedJobId = { $in: hmJobIds };
   }
 
   if (query.jobId && mongoose.isValidObjectId(query.jobId)) {
     const requestedJobId = new mongoose.Types.ObjectId(query.jobId);
-    if (auth.role === 'HIRING_MANAGER') {
+    if (auth.role === 'ADMIN') {
       const hmJobIds = (filter.assignedJobId as { $in: mongoose.Types.ObjectId[] }).$in;
       const allowed = hmJobIds.some((id) => id.equals(requestedJobId));
       if (!allowed) {
@@ -238,7 +238,7 @@ export async function getCandidateDetails(auth: AuthContext, candidateId: string
     throw new AppError(404, 'NOT_FOUND', 'Candidate not found');
   }
 
-  if (auth.role === 'HIRING_MANAGER') {
+  if (auth.role === 'ADMIN') {
     const job = candidate.assignedJobId as { hiringManagerId?: mongoose.Types.ObjectId } | null;
     if (!job?.hiringManagerId || job.hiringManagerId.toString() !== auth.userId) {
       throw new AppError(403, 'PERMISSION_DENIED', 'Candidate is not assigned to your jobs');
@@ -382,7 +382,7 @@ export async function addCandidateNote(
     throw new AppError(404, 'NOT_FOUND', 'Candidate not found');
   }
 
-  if (auth.role === 'HIRING_MANAGER') {
+  if (auth.role === 'ADMIN') {
     if (!candidate.assignedJobId) {
       throw new AppError(403, 'PERMISSION_DENIED', 'Candidate is not assigned to your jobs');
     }

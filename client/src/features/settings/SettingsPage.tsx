@@ -28,7 +28,7 @@ const createUserSchema = z.object({
   fullName: z.string().trim().min(2, 'Name required'),
   email: z.string().trim().email('Valid email required'),
   password: z.string().min(8, 'Minimum 8 characters'),
-  role: z.enum(['ADMIN', 'RECRUITER', 'HIRING_MANAGER', 'VIEWER']),
+  role: z.enum(['ADMIN', 'USER']),
 });
 
 type CreateUserValues = z.infer<typeof createUserSchema>;
@@ -53,7 +53,7 @@ export function SettingsPage() {
     formState: { errors },
   } = useForm<CreateUserValues>({
     resolver: zodResolver(createUserSchema),
-    defaultValues: { role: 'RECRUITER' },
+    defaultValues: { role: 'USER' },
   });
 
   const createUserMutation = useMutation({
@@ -209,9 +209,9 @@ export function SettingsPage() {
                           className="h-9 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 text-xs"
                         >
                           <option value="ADMIN">ADMIN</option>
-                          <option value="RECRUITER">RECRUITER</option>
-                          <option value="HIRING_MANAGER">HIRING_MANAGER</option>
-                          <option value="VIEWER">VIEWER</option>
+                          <option value="ADMIN">ADMIN</option>
+                          <option value="USER">USER</option>
+                          
                         </select>
                       </td>
                       <td className="py-3 pr-4">
@@ -280,9 +280,9 @@ export function SettingsPage() {
               {...register('role')}
               className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-sm"
             >
-              <option value="RECRUITER">RECRUITER</option>
-              <option value="HIRING_MANAGER">HIRING_MANAGER</option>
-              <option value="VIEWER">VIEWER</option>
+              <option value="ADMIN">ADMIN</option>
+              <option value="USER">USER</option>
+              
               <option value="ADMIN">ADMIN</option>
             </select>
           </div>

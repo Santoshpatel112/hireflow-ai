@@ -16,14 +16,14 @@ router.use(authenticate);
 router.get('/', listApprovalsController);
 router.post(
   '/:id/approve',
-  requireRole('ADMIN', 'RECRUITER', 'HIRING_MANAGER'),
+  requireRole('ADMIN'),
   csrfProtection,
   validate({ body: reviewActionSchema }),
   approveActionController,
 );
 router.post(
   '/:id/reject',
-  requireRole('ADMIN', 'RECRUITER', 'HIRING_MANAGER'),
+  requireRole('ADMIN'),
   csrfProtection,
   validate({ body: reviewActionSchema }),
   rejectActionController,

@@ -133,7 +133,7 @@ export function App() {
               <Route
                 path="/csv-imports"
                 element={
-                  <ProtectedRoute allowedRoles={['ADMIN', 'RECRUITER']}>
+                  <ProtectedRoute allowedRoles={['ADMIN']}>
                     <CsvImportPage />
                   </ProtectedRoute>
                 }
@@ -144,7 +144,7 @@ export function App() {
               <Route
                 path="/audit-logs"
                 element={
-                  <ProtectedRoute allowedRoles={['ADMIN', 'RECRUITER']}>
+                  <ProtectedRoute allowedRoles={['ADMIN']}>
                     <AuditLogsPage />
                   </ProtectedRoute>
                 }

@@ -27,7 +27,7 @@ export function ApprovalsPage() {
   const [statusFilter, setStatusFilter] = useState('PENDING');
   const [notes, setNotes] = useState<Record<string, string>>({});
 
-  const canReview = user && user.role !== 'VIEWER';
+  const canReview = user && user.role === 'ADMIN';
 
   const { data: actions = [], isLoading } = useQuery({
     queryKey: ['approvals', statusFilter],

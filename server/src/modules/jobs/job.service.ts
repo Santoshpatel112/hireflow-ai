@@ -76,7 +76,7 @@ export async function listJobs(auth: AuthContext, query: ListJobsQuery) {
     organizationId: new mongoose.Types.ObjectId(auth.organizationId),
   };
 
-  if (auth.role === 'HIRING_MANAGER') {
+  if (auth.role === 'ADMIN') {
     filter.hiringManagerId = new mongoose.Types.ObjectId(auth.userId);
   } else if (query.hiringManagerId && mongoose.isValidObjectId(query.hiringManagerId)) {
     filter.hiringManagerId = new mongoose.Types.ObjectId(query.hiringManagerId);
@@ -161,7 +161,7 @@ export async function getJobDetails(auth: AuthContext, jobId: string) {
     organizationId: new mongoose.Types.ObjectId(auth.organizationId),
   };
 
-  if (auth.role === 'HIRING_MANAGER') {
+  if (auth.role === 'ADMIN') {
     filter.hiringManagerId = new mongoose.Types.ObjectId(auth.userId);
   }
 

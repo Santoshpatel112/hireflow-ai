@@ -20,21 +20,21 @@ router.get('/', listJobsController);
 router.get('/:id', getJobController);
 router.post(
   '/',
-  requireRole('ADMIN', 'RECRUITER'),
+  requireRole('ADMIN'),
   csrfProtection,
   validate({ body: createJobSchema }),
   createJobController,
 );
 router.patch(
   '/:id',
-  requireRole('ADMIN', 'RECRUITER'),
+  requireRole('ADMIN'),
   csrfProtection,
   validate({ body: updateJobSchema }),
   updateJobController,
 );
 router.post(
   '/:id/archive',
-  requireRole('ADMIN', 'RECRUITER'),
+  requireRole('ADMIN'),
   csrfProtection,
   archiveJobController,
 );

@@ -22,7 +22,7 @@ const csvUpload = multer({
 });
 
 const router = Router();
-router.use(authenticate, requireRole('ADMIN', 'RECRUITER'));
+router.use(authenticate, requireRole('ADMIN'));
 
 router.get('/', listImportsController);
 router.get('/sample', downloadSampleCsvController);

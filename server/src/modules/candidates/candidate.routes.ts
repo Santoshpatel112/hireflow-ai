@@ -35,34 +35,34 @@ router.get('/:id/resume', downloadResumeController);
 
 router.post(
   '/',
-  requireRole('ADMIN', 'RECRUITER'),
+  requireRole('ADMIN'),
   csrfProtection,
   validate({ body: createCandidateSchema }),
   createCandidateController,
 );
 router.patch(
   '/:id',
-  requireRole('ADMIN', 'RECRUITER'),
+  requireRole('ADMIN'),
   csrfProtection,
   validate({ body: updateCandidateSchema }),
   updateCandidateController,
 );
 router.post(
   '/:id/archive',
-  requireRole('ADMIN', 'RECRUITER'),
+  requireRole('ADMIN'),
   csrfProtection,
   archiveCandidateController,
 );
 router.post(
   '/:id/notes',
-  requireRole('ADMIN', 'RECRUITER', 'HIRING_MANAGER'),
+  requireRole('ADMIN'),
   csrfProtection,
   validate({ body: addNoteSchema }),
   addNoteController,
 );
 router.post(
   '/:id/resume',
-  requireRole('ADMIN', 'RECRUITER'),
+  requireRole('ADMIN'),
   csrfProtection,
   resumeUpload.single('file'),
   uploadResumeController,

@@ -68,7 +68,7 @@ export function AiAssistantPage() {
     }
   }, [searchParams, setSearchParams]);
 
-  const canApprove = user && user.role !== 'VIEWER';
+  const canApprove = user && user.role === 'ADMIN';
 
   const { data: conversations = [] } = useQuery({
     queryKey: ['ai', 'conversations'],

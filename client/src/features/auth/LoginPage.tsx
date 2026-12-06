@@ -125,17 +125,20 @@ export function LoginPage() {
         {import.meta.env.DEV && (
           <div className="mt-6 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Dev Seed Account Quick Fill
+              Dev Demo Accounts
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => {
+                onClick={async () => {
                   setValue('email', 'admin@hireflow.demo');
                   setValue('password', 'DemoPass123!');
+                  // Auto-submit after setting values
+                  await handleSubmit(onSubmit)();
                 }}
+                disabled={isSubmitting}
               >
                 Admin Demo
               </Button>
@@ -143,23 +146,15 @@ export function LoginPage() {
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => {
-                  setValue('email', 'recruiter@hireflow.demo');
+                onClick={async () => {
+                  setValue('email', 'user@hireflow.demo');
                   setValue('password', 'DemoPass123!');
+                  // Auto-submit after setting values
+                  await handleSubmit(onSubmit)();
                 }}
+                disabled={isSubmitting}
               >
-                Recruiter Demo
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setValue('email', 'viewer@hireflow.demo');
-                  setValue('password', 'DemoPass123!');
-                }}
-              >
-                Viewer Demo
+                Applicant Demo
               </Button>
             </div>
           </div>

@@ -38,7 +38,7 @@ export async function getPipelineBoard(
 
   let allowedJobIds: mongoose.Types.ObjectId[] | null = null;
 
-  if (auth.role === 'HIRING_MANAGER') {
+  if (auth.role === 'ADMIN') {
     const hmJobs = await JobModel.find({
       organizationId: new mongoose.Types.ObjectId(auth.organizationId),
       hiringManagerId: new mongoose.Types.ObjectId(auth.userId),
@@ -122,7 +122,7 @@ export async function transitionCandidateStage(
     throw new AppError(404, 'NOT_FOUND', 'Candidate not found');
   }
 
-  if (auth.role === 'HIRING_MANAGER') {
+  if (auth.role === 'ADMIN') {
     if (!candidate.assignedJobId) {
       throw new AppError(403, 'PERMISSION_DENIED', 'Candidate is not assigned to your jobs');
     }

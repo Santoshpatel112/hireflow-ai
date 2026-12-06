@@ -14,7 +14,7 @@ const querySchema = z.object({
 });
 
 const router = Router();
-router.use(authenticate, requireRole('ADMIN', 'RECRUITER'));
+router.use(authenticate, requireRole('ADMIN'));
 
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {

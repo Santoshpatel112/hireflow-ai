@@ -165,7 +165,7 @@ export function PipelinePage() {
   const [q, setQ] = useState('');
   const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
 
-  const canMove = Boolean(user && user.role !== 'VIEWER');
+  const canMove = Boolean(user && user.role === 'ADMIN');
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   const queryKey = ['pipeline', jobId, hiringManagerId, q];

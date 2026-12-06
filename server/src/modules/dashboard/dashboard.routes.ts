@@ -15,14 +15,12 @@ router.use(authenticate);
 router.get('/overview', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const orgId = new mongoose.Types.ObjectId(req.auth!.organizationId);
-    const isHm = req.auth!.role === 'HIRING_MANAGER';
+    const isAdmin = req.auth!.role === 'ADMIN';
     const userId = new mongoose.Types.ObjectId(req.auth!.userId);
 
     const jobFilter: Record<string, unknown> = { organizationId: orgId };
-    if (isHm) {
-      jobFilter.hiringManagerId = userId;
-    }
-
+    // In 2-role system, ADMIN sees all jobs, USER sees none (dashboard is ADMIN-only)
+    
     const scopedJobs = await JobModel.find(jobFilter).select('_id status title department').lean();
     const scopedJobIds = scopedJobs.map((j) => j._id);
 
@@ -30,9 +28,7 @@ router.get('/overview', async (req: Request, res: Response, next: NextFunction) 
       organizationId: orgId,
       isArchived: false,
     };
-    if (isHm) {
-      candidateFilter.assignedJobId = { $in: scopedJobIds };
-    }
+    // ADMIN sees all candidates
 
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
@@ -181,7 +177,7 @@ router.get('/search', async (req: Request, res: Response, next: NextFunction) =>
 
     const orgId = new mongoose.Types.ObjectId(req.auth!.organizationId);
     const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    const isHm = req.auth!.role === 'HIRING_MANAGER';
+    const isAdmin = req.auth!.role === 'ADMIN';
     const userId = new mongoose.Types.ObjectId(req.auth!.userId);
 
     const jobFilter: Record<string, unknown> = {
@@ -189,21 +185,14 @@ router.get('/search', async (req: Request, res: Response, next: NextFunction) =>
       status: { $ne: 'ARCHIVED' },
       $or: [{ title: regex }, { department: regex }, { requiredSkills: regex }],
     };
-    if (isHm) {
-      jobFilter.hiringManagerId = userId;
-    }
+    // In 2-role system, ADMIN sees all jobs
 
     const candidateFilter: Record<string, unknown> = {
       organizationId: orgId,
       isArchived: false,
       $or: [{ fullName: regex }, { email: regex }, { skills: regex }, { currentCompany: regex }],
     };
-    if (isHm) {
-      const hmJobs = await JobModel.find({ organizationId: orgId, hiringManagerId: userId })
-        .select('_id')
-        .lean();
-      candidateFilter.assignedJobId = { $in: hmJobs.map((j) => j._id) };
-    }
+    // ADMIN sees all candidates
 
     const [jobs, candidates, documents] = await Promise.all([
       JobModel.find(jobFilter).limit(5).select('title department status').lean(),

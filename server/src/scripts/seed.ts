@@ -27,10 +27,11 @@ async function seed(): Promise<void> {
 
   const passwordHash = await bcrypt.hash('DemoPass123!', 12);
 
-  const [admin, recruiter, hiringManager, viewer] = await UserModel.create([
+  // Create demo users: 1 ADMIN and 1 USER (applicant)
+  const [admin, user] = await UserModel.create([
     {
       organizationId: org._id,
-      fullName: 'Priya Nair',
+      fullName: 'Admin User',
       email: 'admin@hireflow.demo',
       passwordHash,
       role: 'ADMIN',
@@ -38,26 +39,10 @@ async function seed(): Promise<void> {
     },
     {
       organizationId: org._id,
-      fullName: 'Arjun Kapoor',
-      email: 'recruiter@hireflow.demo',
+      fullName: 'John Applicant',
+      email: 'user@hireflow.demo',
       passwordHash,
-      role: 'RECRUITER',
-      status: 'ACTIVE',
-    },
-    {
-      organizationId: org._id,
-      fullName: 'Sneha Kulkarni',
-      email: 'hm@hireflow.demo',
-      passwordHash,
-      role: 'HIRING_MANAGER',
-      status: 'ACTIVE',
-    },
-    {
-      organizationId: org._id,
-      fullName: 'Karan Mehta',
-      email: 'viewer@hireflow.demo',
-      passwordHash,
-      role: 'VIEWER',
+      role: 'USER',
       status: 'ACTIVE',
     },
   ]);
@@ -75,7 +60,7 @@ async function seed(): Promise<void> {
       employmentType: 'FULL_TIME',
       location: 'Gurugram / Hybrid',
       salaryRange: { min: 110000, max: 155000, currency: 'USD' },
-      hiringManagerId: hiringManager!._id,
+      hiringManagerId: admin!._id,
       status: 'OPEN',
       createdBy: admin!._id,
     },
@@ -91,9 +76,9 @@ async function seed(): Promise<void> {
       employmentType: 'FULL_TIME',
       location: 'Remote (India / US)',
       salaryRange: { min: 145000, max: 195000, currency: 'USD' },
-      hiringManagerId: hiringManager!._id,
+      hiringManagerId: admin!._id,
       status: 'OPEN',
-      createdBy: recruiter!._id,
+      createdBy: admin!._id,
     },
     {
       organizationId: org._id,
@@ -127,11 +112,11 @@ async function seed(): Promise<void> {
       assignedJobId: job1!._id,
       stage: 'SCREENING',
       stageHistory: [
-        { fromStage: null, toStage: 'APPLIED', changedBy: recruiter!._id, reason: 'Direct application' },
-        { fromStage: 'APPLIED', toStage: 'SCREENING', changedBy: recruiter!._id, reason: 'Strong full-stack match' },
+        { fromStage: null, toStage: 'APPLIED', changedBy: admin!._id, reason: 'Direct application' },
+        { fromStage: 'APPLIED', toStage: 'SCREENING', changedBy: admin!._id, reason: 'Strong full-stack match' },
       ],
       source: 'MANUAL',
-      createdBy: recruiter!._id,
+      createdBy: admin!._id,
     },
     {
       organizationId: org._id,
@@ -146,12 +131,12 @@ async function seed(): Promise<void> {
       assignedJobId: job1!._id,
       stage: 'TECHNICAL_ROUND',
       stageHistory: [
-        { fromStage: null, toStage: 'APPLIED', changedBy: recruiter!._id, reason: 'Referral' },
-        { fromStage: 'APPLIED', toStage: 'SHORTLISTED', changedBy: recruiter!._id, reason: 'Immediate joiner' },
-        { fromStage: 'SHORTLISTED', toStage: 'TECHNICAL_ROUND', changedBy: hiringManager!._id, reason: 'Passed screen' },
+        { fromStage: null, toStage: 'APPLIED', changedBy: admin!._id, reason: 'Referral' },
+        { fromStage: 'APPLIED', toStage: 'SHORTLISTED', changedBy: admin!._id, reason: 'Immediate joiner' },
+        { fromStage: 'SHORTLISTED', toStage: 'TECHNICAL_ROUND', changedBy: admin!._id, reason: 'Passed screen' },
       ],
       source: 'REFERRAL',
-      createdBy: recruiter!._id,
+      createdBy: admin!._id,
     },
     {
       organizationId: org._id,
@@ -166,11 +151,11 @@ async function seed(): Promise<void> {
       assignedJobId: job2!._id,
       stage: 'SHORTLISTED',
       stageHistory: [
-        { fromStage: null, toStage: 'APPLIED', changedBy: recruiter!._id, reason: 'Applied' },
-        { fromStage: 'APPLIED', toStage: 'SHORTLISTED', changedBy: recruiter!._id, reason: 'Deep RAG background' },
+        { fromStage: null, toStage: 'APPLIED', changedBy: admin!._id, reason: 'Applied' },
+        { fromStage: 'APPLIED', toStage: 'SHORTLISTED', changedBy: admin!._id, reason: 'Deep RAG background' },
       ],
       source: 'CAREER_PAGE',
-      createdBy: recruiter!._id,
+      createdBy: admin!._id,
     },
     {
       organizationId: org._id,
@@ -185,11 +170,11 @@ async function seed(): Promise<void> {
       assignedJobId: job1!._id,
       stage: 'INTERVIEW',
       stageHistory: [
-        { fromStage: null, toStage: 'APPLIED', changedBy: recruiter!._id, reason: 'Applied' },
-        { fromStage: 'APPLIED', toStage: 'INTERVIEW', changedBy: recruiter!._id, reason: 'UI portfolio approved' },
+        { fromStage: null, toStage: 'APPLIED', changedBy: admin!._id, reason: 'Applied' },
+        { fromStage: 'APPLIED', toStage: 'INTERVIEW', changedBy: admin!._id, reason: 'UI portfolio approved' },
       ],
       source: 'MANUAL',
-      createdBy: recruiter!._id,
+      createdBy: admin!._id,
     },
     {
       organizationId: org._id,
@@ -223,11 +208,11 @@ async function seed(): Promise<void> {
       assignedJobId: job1!._id,
       stage: 'HIRED',
       stageHistory: [
-        { fromStage: null, toStage: 'APPLIED', changedBy: recruiter!._id, reason: 'Applied' },
+        { fromStage: null, toStage: 'APPLIED', changedBy: admin!._id, reason: 'Applied' },
         { fromStage: 'APPLIED', toStage: 'HIRED', changedBy: admin!._id, reason: 'Offer accepted' },
       ],
       source: 'REFERRAL',
-      createdBy: recruiter!._id,
+      createdBy: admin!._id,
     },
   ]);
 
@@ -238,7 +223,7 @@ async function seed(): Promise<void> {
     targetEntityType: 'Candidate',
     targetEntityId: rahul._id,
     targetLabel: rahul.fullName,
-    requestedBy: recruiter!._id,
+    requestedBy: admin!._id,
     reason: '7-day notice period and full React/Node.js stack alignment for Senior Full Stack role',
     expectedCurrentState: { stage: rahul.stage, targetVersion: rahul.__v },
     proposedChanges: { stage: 'SHORTLISTED' },
@@ -275,9 +260,7 @@ async function seed(): Promise<void> {
     {
       org: org.name,
       admin: admin!.email,
-      recruiter: recruiter!.email,
-      hiringManager: hiringManager!.email,
-      viewer: viewer!.email,
+      user: user!.email,
     },
     'Seeded HireFlow AI demo workspace successfully',
   );

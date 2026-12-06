@@ -33,7 +33,7 @@ interface NavItem {
   to: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-  roles?: Array<'ADMIN' | 'RECRUITER' | 'HIRING_MANAGER' | 'VIEWER'>;
+  roles?: Array<'ADMIN' | 'USER'>;
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -41,11 +41,11 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/jobs', label: 'Jobs', icon: Briefcase },
   { to: '/candidates', label: 'Candidates', icon: Users },
   { to: '/pipeline', label: 'Recruitment Pipeline', icon: Kanban },
-  { to: '/csv-imports', label: 'CSV Imports', icon: FileSpreadsheet, roles: ['ADMIN', 'RECRUITER'] },
+  { to: '/csv-imports', label: 'CSV Imports', icon: FileSpreadsheet, roles: ['ADMIN'] },
   { to: '/documents', label: 'Documents', icon: FileText },
   { to: '/ai-assistant', label: 'AI Assistant', icon: Bot },
   { to: '/approvals', label: 'Action Approvals', icon: ShieldCheck },
-  { to: '/audit-logs', label: 'Audit Logs', icon: History, roles: ['ADMIN', 'RECRUITER'] },
+  { to: '/audit-logs', label: 'Audit Logs', icon: History, roles: ['ADMIN'] },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
